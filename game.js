@@ -465,6 +465,10 @@
         colorIdx: z.colorIdx,
         progress: 0,
         activated: false,
+        temp: 32 + Math.floor(Math.random() * 14),
+        maxTemp: 100,
+        melted: false,
+        coolTimer: 0,
         pulse: Math.random() * Math.PI * 2
       };
     });
@@ -519,6 +523,16 @@
       if (!b.lit && Math.hypot(b.x - player.x, b.y - player.y) <= maxR) {
         igniteBrazier(b);
         newlyLit++;
+      }
+    }
+
+    // Vent excess heat from nearby kiln zones so fragile cores don't melt
+    for (const kz of kilnZones) {
+      if (Math.hypot(kz.x - player.x, kz.y - player.y) <= maxR) {
+        if (kz.temp > 45) {
+          kz.temp = Math.max(30, kz.temp - 28);
+          spawnParticles(kz.x, kz.y, 10, '#6fd3ff', 95, 0.5, 2.2);
+        }
       }
     }
 
@@ -710,27 +724,70 @@
       player.heat = Math.max(0, player.heat - def.heatDrain * dt);
     }
 
-    // Kiln Zones (require specific filament color from the Amber Resin Pyrometer)
+    // Kiln Zones (require specific filament color & safe temperature to protect fragile cores)
     for (const kz of kilnZones) {
-      if (kz.activated) continue;
+      if (kz.melted) {
+        // Damaged fragile core cools down slowly before it can be attempted again
+        kz.coolTimer = Math.max(0, kz.coolTimer - dt);
+        kz.temp = Math.max(28, kz.temp - 14 * dt);
+        if (kz.coolTimer === 0) {
+          kz.melted = false;
+          kz.progress = 0;
+        }
+        continue;
+      }
+
       const dist = Math.hypot(kz.x - player.x, kz.y - player.y);
-      if (dist <= kz.r + 8) {
-        if (pyroMatch.selectedIdx === kz.colorIdx) {
-          kz.progress = Math.min(1, kz.progress + dt * 1.35);
-          if (kz.progress >= 1) {
-            kz.activated = true;
-            player.heat = Math.min(player.maxHeat, player.heat + 16);
-            totalShards++;
-            shake = Math.max(shake, 5);
-            audio.matchSuccess();
-            spawnParticles(kz.x, kz.y, 24, FILAMENT_COLORS[kz.colorIdx].core, 125, 0.75, 3);
-            updateHUD();
-          }
-        } else {
-          kz.progress = Math.max(0, kz.progress - dt * 0.7);
+      const inZone = dist <= kz.r + 8;
+
+      // Ambient temperature drift: warms up when active or player is inside; cools naturally otherwise
+      if (inZone && pyroMatch.selectedIdx === kz.colorIdx) {
+        kz.temp += 14 * dt;
+      } else if (inZone && pyroMatch.selectedIdx === 1) {
+        // Cyan filament helps stabilize / vent heat
+        kz.temp = Math.max(25, kz.temp - 12 * dt);
+      } else if (kz.activated) {
+        // Activated cores gently heat up and must be monitored/vented
+        kz.temp += 2.6 * dt;
+      } else {
+        kz.temp = Math.max(28, kz.temp - 3.5 * dt);
+      }
+
+      // Overheat warning sparks
+      if (kz.temp >= 78 && Math.random() < 0.25) {
+        spawnParticles(kz.x + (Math.random() - 0.5) * 20, kz.y, 1, '#ff4d6d', 45, 0.45, 2.2);
+      }
+
+      // Fragile core melts if temperature hits maxTemp
+      if (kz.temp >= kz.maxTemp) {
+        kz.melted = true;
+        kz.activated = false;
+        kz.progress = 0;
+        kz.coolTimer = 3.5;
+        player.heat = Math.max(2, player.heat - 12);
+        shake = Math.max(shake, 7);
+        audio.hurt();
+        spawnParticles(kz.x, kz.y, 22, '#ff4d6d', 120, 0.7, 3);
+        updateHUD();
+        continue;
+      }
+
+      if (kz.activated) continue;
+
+      if (inZone && pyroMatch.selectedIdx === kz.colorIdx) {
+        kz.progress = Math.min(1, kz.progress + dt * 1.25);
+        if (kz.progress >= 1) {
+          kz.activated = true;
+          kz.temp = Math.min(72, kz.temp + 10);
+          player.heat = Math.min(player.maxHeat, player.heat + 16);
+          totalShards++;
+          shake = Math.max(shake, 5);
+          audio.matchSuccess();
+          spawnParticles(kz.x, kz.y, 24, FILAMENT_COLORS[kz.colorIdx].core, 125, 0.75, 3);
+          updateHUD();
         }
       } else {
-        kz.progress = Math.max(0, kz.progress - dt * 0.5);
+        kz.progress = Math.max(0, kz.progress - dt * 0.55);
       }
     }
 
@@ -1026,7 +1083,13 @@
       // Label above zone
       ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      if (kz.activated) {
+      if (kz.melted) {
+        ctx.fillStyle = '#ff4d6d';
+        ctx.fillText('CORE MELTED!', 0, -kz.r - 5);
+      } else if (kz.temp >= 80) {
+        ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? '#ff4d6d' : '#ffd36e';
+        ctx.fillText('OVERHEAT! [SPACE]', 0, -kz.r - 5);
+      } else if (kz.activated) {
         ctx.fillStyle = col.core;
         ctx.fillText('ACTIVE', 0, -kz.r - 5);
       } else if (playerInZone && !colorMatches) {
@@ -1036,6 +1099,25 @@
         ctx.fillStyle = col.core;
         ctx.fillText(`${col.name} [${kz.colorIdx + 1}]`, 0, -kz.r - 5);
       }
+
+      // Live temperature indicator arc & °C readout below each kiln zone
+      const tempRatio = Math.max(0, Math.min(1, kz.temp / kz.maxTemp));
+      const tempColor = kz.temp >= 80 ? '#ff4d6d' : kz.temp >= 60 ? '#ff9d2e' : '#4ade80';
+      ctx.beginPath();
+      ctx.arc(0, 0, kz.r + 5, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, kz.r + 5, Math.PI * 0.15, Math.PI * 0.15 + Math.PI * 0.7 * tempRatio);
+      ctx.strokeStyle = tempColor;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = tempColor;
+      ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${Math.round(kz.temp)}°C`, 0, kz.r + 16);
 
       ctx.restore();
     }
