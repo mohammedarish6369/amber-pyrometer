@@ -535,13 +535,24 @@
     wraiths = [];
     particles = [];
     pulses = [];
+    amberDrips = [];
+    dripSpawnTimer = 1.6;
     exitGate = { x: 0, y: 0, open: false };
 
+    pyroMatch.conveyorWarningTimer = 0;
+    pyroMatch.feedback = null;
+    pyroMatch.feedbackTimer = 0;
+    pyroMatch.shakeTimer = 0;
+    pyroMatch.activationGlow = 0;
     if (!keepShards) {
       player.heat = 95;
+      pyroMatch.activationCount = 0;
+      pyroMatch.streak = 0;
     } else {
       player.heat = Math.min(player.maxHeat, Math.max(player.heat, 80));
     }
+    player.vx = 0;
+    player.vy = 0;
     player.pulseCooldown = 0;
     player.dashCooldown = 0;
     player.dashTimer = 0;
