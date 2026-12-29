@@ -199,22 +199,50 @@
     invuln: 0
   };
 
-  // --- Input ---
+  // --- Input (Responsive Keyboard + Mouse) ---
   const keys = new Set();
+  const mouse = { x: canvas.width / 2, y: canvas.height / 2, active: false, lastMoved: 0 };
+
+  function updateMousePos(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    mouse.active = true;
+    mouse.lastMoved = time;
+  }
+
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
-    keys.add(k);
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
       e.preventDefault();
     }
+    if (e.repeat) return;
+    keys.add(k);
+
+    // Quick start / continue with Space or Enter
+    if ((k === ' ' || k === 'enter') && state !== 'playing') {
+      if (state === 'start') startBtn.click();
+      else msgBtn.click();
+      return;
+    }
+
     if (state === 'playing') {
       if (k === ' ') triggerPulse();
       if (k === 'shift') triggerDash();
       if (k === 'r') loadLevel(levelIndex, false);
     }
   });
+
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  canvas.addEventListener('mousedown', () => {
+  window.addEventListener('blur', () => keys.clear());
+
+  canvas.addEventListener('mousemove', updateMousePos);
+  canvas.addEventListener('mouseleave', () => { mouse.active = false; });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    updateMousePos(e);
+    audio.init();
     if (state === 'playing') triggerPulse();
   });
 
@@ -509,15 +537,20 @@
     player.vy += (targetVy - player.vy) * blend;
     moveWithCollisions(player, player.vx * dt, player.vy * dt);
 
-    // Smooth facing angle & walk cycle animation
+    // Smooth facing angle (follows movement, or aims toward cursor when idle/moving mouse)
     const currentSpd = Math.hypot(player.vx, player.vy);
     player.speedRatio = Math.min(1, currentSpd / player.speed);
+    let targetAngle = null;
     if (len > 0) {
-      const targetAngle = Math.atan2(iy, ix);
+      targetAngle = Math.atan2(iy, ix);
+    } else if (mouse.active) {
+      targetAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    }
+    if (targetAngle !== null) {
       let diff = targetAngle - player.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      player.angle += diff * Math.min(1, 12 * dt);
+      player.angle += diff * Math.min(1, 14 * dt);
       player.facingX = Math.cos(player.angle);
       player.facingY = Math.sin(player.angle);
     }
@@ -884,6 +917,19 @@
         ctx.arc(0, 0, 5, 0, Math.PI * 2);
         ctx.fillStyle = '#181310';
         ctx.fill();
+
+        // Interaction ring when player is within Space/Click Amber Pulse range
+        const dToPlayer = Math.hypot(b.x - player.x, b.y - player.y);
+        if (state === 'playing' && dToPlayer <= 155) {
+          const ringPulse = 0.55 + Math.sin(time * 7) * 0.35;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20 + Math.sin(time * 5) * 2.5, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 211, 110, ${ringPulse * 0.7})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       }
       ctx.restore();
     }
