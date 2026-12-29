@@ -86,8 +86,61 @@
     },
     dash() {
       this.tone(280, 120, 0.12, 'sine', 0.06);
+    },
+    matchSuccess() {
+      this.tone(523.2, 659.2, 0.16, 'triangle', 0.09);
+      setTimeout(() => this.tone(659.2, 783.9, 0.24, 'triangle', 0.08), 80);
+    },
+    matchFail() {
+      this.tone(180, 110, 0.22, 'sawtooth', 0.07);
     }
   };
+
+  // --- Filament Color Matching State (Amber Resin Pyrometer) ---
+  const FILAMENT_COLORS = [
+    { name: 'AMBER', glow: '#ff9d2e', core: '#ffd466' },
+    { name: 'CYAN', glow: '#2de2c6', core: '#b8fff3' },
+    { name: 'RUBY', glow: '#ff4d6d', core: '#ffc2d1' },
+    { name: 'EMERALD', glow: '#4ade80', core: '#dcfce7' }
+  ];
+  const pyroMatch = {
+    targetIdx: 0,
+    selectedIdx: 1,
+    feedback: null, // 'correct' | 'wrong' | null
+    feedbackTimer: 0,
+    shakeTimer: 0,
+    streak: 0
+  };
+  function rollNewTarget() {
+    let next = Math.floor(Math.random() * FILAMENT_COLORS.length);
+    if (next === pyroMatch.targetIdx) next = (next + 1) % FILAMENT_COLORS.length;
+    pyroMatch.targetIdx = next;
+  }
+  function checkFilamentMatch() {
+    if (state !== 'playing') return;
+    if (pyroMatch.selectedIdx === pyroMatch.targetIdx) {
+      pyroMatch.feedback = 'correct';
+      pyroMatch.feedbackTimer = 1.1;
+      pyroMatch.streak++;
+      player.heat = Math.min(player.maxHeat, player.heat + 18);
+      player.pulseCooldown = 0;
+      totalShards++;
+      audio.matchSuccess();
+      const cx = canvas.width - 104;
+      const cy = canvas.height - 78;
+      spawnParticles(cx, cy, 20, FILAMENT_COLORS[pyroMatch.targetIdx].core, 110, 0.65, 2.8);
+      rollNewTarget();
+      updateHUD();
+    } else {
+      pyroMatch.feedback = 'wrong';
+      pyroMatch.feedbackTimer = 0.95;
+      pyroMatch.shakeTimer = 0.35;
+      pyroMatch.streak = 0;
+      player.heat = Math.max(2, player.heat - 6);
+      audio.matchFail();
+      updateHUD();
+    }
+  }
 
   // --- Level Definitions ---
   // Legend: '#' wall, '.' floor, 'P' player spawn, 'B' brazier, 'S' amber shard, 'W' wraith, 'E' exit gate
@@ -231,6 +284,10 @@
       if (k === ' ') triggerPulse();
       if (k === 'shift') triggerDash();
       if (k === 'r') loadLevel(levelIndex, false);
+      if (k === 'q') pyroMatch.selectedIdx = (pyroMatch.selectedIdx + FILAMENT_COLORS.length - 1) % FILAMENT_COLORS.length;
+      if (k === 'e') pyroMatch.selectedIdx = (pyroMatch.selectedIdx + 1) % FILAMENT_COLORS.length;
+      if (k === 'f') checkFilamentMatch();
+      if (['1', '2', '3', '4'].includes(k)) pyroMatch.selectedIdx = Number(k) - 1;
     }
   });
 
@@ -243,7 +300,37 @@
     if (e.button !== 0) return;
     updateMousePos(e);
     audio.init();
-    if (state === 'playing') triggerPulse();
+    if (state !== 'playing') return;
+
+    // Check if clicking inside the Amber Resin Pyrometer widget (bottom-right)
+    const cx = canvas.width - 104;
+    const cy = canvas.height - 78;
+    const n1 = { x: cx - 44, y: cy };
+    const n2 = { x: cx + 44, y: cy };
+    // Mini color swatch buttons below the nodes
+    for (let i = 0; i < FILAMENT_COLORS.length; i++) {
+      const sx = cx - 45 + i * 30;
+      const sy = cy + 44;
+      if (Math.hypot(mouse.x - sx, mouse.y - sy) <= 11) {
+        pyroMatch.selectedIdx = i;
+        audio.tone(360 + i * 90, 420 + i * 90, 0.08, 'sine', 0.05);
+        return;
+      }
+    }
+    // Click right node to cycle filament color
+    if (Math.hypot(mouse.x - n2.x, mouse.y - n2.y) <= 26) {
+      pyroMatch.selectedIdx = (pyroMatch.selectedIdx + 1) % FILAMENT_COLORS.length;
+      audio.tone(420, 520, 0.08, 'sine', 0.05);
+      return;
+    }
+    // Click left node or center conduit to check match
+    if (Math.hypot(mouse.x - n1.x, mouse.y - n1.y) <= 26 ||
+        (Math.abs(mouse.x - cx) <= 22 && Math.abs(mouse.y - cy) <= 16)) {
+      checkFilamentMatch();
+      return;
+    }
+
+    triggerPulse();
   });
 
   muteBtn.addEventListener('click', () => {
@@ -510,11 +597,16 @@
 
     const def = LEVELS[levelIndex];
 
-    // Cooldowns
+    // Cooldowns & pyrometer feedback timers
     if (player.pulseCooldown > 0) player.pulseCooldown = Math.max(0, player.pulseCooldown - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (pyroMatch.feedbackTimer > 0) {
+      pyroMatch.feedbackTimer = Math.max(0, pyroMatch.feedbackTimer - dt);
+      if (pyroMatch.feedbackTimer === 0) pyroMatch.feedback = null;
+    }
+    if (pyroMatch.shakeTimer > 0) pyroMatch.shakeTimer = Math.max(0, pyroMatch.shakeTimer - dt);
 
     // Input direction
     let ix = 0, iy = 0;
@@ -1148,25 +1240,44 @@
   }
 
   function drawResinPyrometer() {
-    const cx = canvas.width - 104;
-    const cy = canvas.height - 64;
-    const n1 = { x: cx - 44, y: cy }; // Left node: Heat filament (amber-orange / crimson)
-    const n2 = { x: cx + 44, y: cy }; // Right node: Pulse filament (cyan-teal)
+    const shakeX = pyroMatch.shakeTimer > 0 ? Math.sin(time * 60) * 5 * (pyroMatch.shakeTimer / 0.35) : 0;
+    const cx = canvas.width - 104 + shakeX;
+    const cy = canvas.height - 78;
+    const n1 = { x: cx - 44, y: cy }; // Left node: Target filament color
+    const n2 = { x: cx + 44, y: cy }; // Right node: Player selectable filament color
     const r = 24;
 
-    const heatRatio = Math.max(0, Math.min(1, player.heat / player.maxHeat));
-    const pulseRatio = Math.max(0, Math.min(1, 1 - player.pulseCooldown / player.pulseMaxCooldown));
+    const targetCol = FILAMENT_COLORS[pyroMatch.targetIdx];
+    const selectedCol = FILAMENT_COLORS[pyroMatch.selectedIdx];
+    const isMatched = pyroMatch.selectedIdx === pyroMatch.targetIdx;
 
     ctx.save();
 
-    // Brass backing plate
-    ctx.fillStyle = 'rgba(18, 11, 7, 0.78)';
-    ctx.strokeStyle = 'rgba(217, 155, 67, 0.45)';
-    ctx.lineWidth = 1.5;
+    // Brass backing plate with feedback border flash
+    let borderCol = 'rgba(217, 155, 67, 0.48)';
+    if (pyroMatch.feedback === 'correct') borderCol = '#4ade80';
+    else if (pyroMatch.feedback === 'wrong') borderCol = '#ff4d6d';
+
+    ctx.fillStyle = 'rgba(18, 11, 7, 0.86)';
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = pyroMatch.feedback ? 3 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(cx - 82, cy - 38, 164, 76, 16);
+    ctx.roundRect(cx - 86, cy - 42, 172, 108, 16);
     ctx.fill();
     ctx.stroke();
+
+    // Subtle feedback glow halo around plate
+    if (pyroMatch.feedback) {
+      ctx.save();
+      ctx.shadowColor = pyroMatch.feedback === 'correct' ? '#4ade80' : '#ff4d6d';
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 86, cy - 42, 172, 108, 16);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Connecting brass-and-glass conduit between the two nodes
     ctx.strokeStyle = '#6e491c';
@@ -1176,7 +1287,7 @@
     ctx.lineTo(n2.x - r + 4, n2.y);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 210, 125, 0.35)';
+    ctx.strokeStyle = isMatched ? 'rgba(74, 222, 128, 0.65)' : 'rgba(255, 210, 125, 0.35)';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(n1.x + r - 2, n1.y);
@@ -1184,32 +1295,73 @@
     ctx.stroke();
 
     // Traveling energy spark along the conduit
-    const sparkT = (Math.sin(time * 2.8) + 1) * 0.5;
+    const sparkT = (Math.sin(time * 3.0) + 1) * 0.5;
     const sx = n1.x + r - 2 + (n2.x - n1.x - 2 * r + 4) * sparkT;
     ctx.beginPath();
-    ctx.arc(sx, cy, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = sparkT < 0.5 ? '#ffaa33' : '#5ef2d6';
-    ctx.shadowColor = sparkT < 0.5 ? '#ffaa33' : '#5ef2d6';
+    ctx.arc(sx, cy, 3.4, 0, Math.PI * 2);
+    const spCol = sparkT < 0.5 ? targetCol.glow : selectedCol.glow;
+    ctx.fillStyle = spCol;
+    ctx.shadowColor = spCol;
     ctx.shadowBlur = 10;
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Draw both amber resin nodes with different colored filaments
+    // Draw Target node (left) & Selectable node (right)
     drawResinNode(n1.x, n1.y, r, {
-      glowColor: heatRatio > 0.35 ? '#ff9d2e' : '#ff4d2e',
-      filamentColor: heatRatio > 0.35 ? '#ffd466' : '#ff7b54',
-      intensity: 0.4 + heatRatio * 0.6,
-      label: 'HEAT',
+      glowColor: targetCol.glow,
+      filamentColor: targetCol.core,
+      intensity: 0.9,
+      label: 'TARGET',
       coilPhase: time * 7
     });
 
     drawResinNode(n2.x, n2.y, r, {
-      glowColor: '#2de2c6',
-      filamentColor: pulseRatio >= 0.99 ? '#b8fff3' : '#4ad8c4',
-      intensity: 0.25 + pulseRatio * 0.75,
-      label: 'PULSE',
+      glowColor: selectedCol.glow,
+      filamentColor: selectedCol.core,
+      intensity: 0.95,
+      label: 'SELECT (E)',
       coilPhase: time * 9 + 1.7
     });
+
+    // Mini clickable filament color swatches (1-4)
+    for (let i = 0; i < FILAMENT_COLORS.length; i++) {
+      const col = FILAMENT_COLORS[i];
+      const swX = cx - 45 + i * 30;
+      const swY = cy + 44;
+      const active = i === pyroMatch.selectedIdx;
+      ctx.beginPath();
+      ctx.arc(swX, swY, active ? 9 : 7, 0, Math.PI * 2);
+      ctx.fillStyle = col.glow;
+      ctx.shadowColor = col.glow;
+      ctx.shadowBlur = active ? 12 : 4;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = active ? 2.5 : 1;
+      ctx.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,0.35)';
+      ctx.stroke();
+
+      ctx.fillStyle = '#18100a';
+      ctx.font = 'bold 8px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i + 1), swX, swY + 3);
+    }
+
+    // Floating status / feedback banner above the pyrometer
+    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    if (pyroMatch.feedback === 'correct') {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('MATCHED! +18°C', cx, cy - 50);
+    } else if (pyroMatch.feedback === 'wrong') {
+      ctx.fillStyle = '#ff4d6d';
+      ctx.fillText('MISMATCH! -6°C', cx, cy - 50);
+    } else if (isMatched) {
+      ctx.fillStyle = '#ffd36e';
+      ctx.fillText('PRESS [F] OR CLICK CENTER', cx, cy - 50);
+    } else {
+      ctx.fillStyle = 'rgba(243, 232, 210, 0.72)';
+      ctx.fillText(`MATCH: ${targetCol.name}`, cx, cy - 50);
+    }
 
     ctx.restore();
   }
