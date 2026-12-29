@@ -551,6 +551,10 @@
         len,
         width: 24,
         speed: b.speed,
+        currentSpeed: b.speed,
+        dir: 1,
+        boostTimer: 0,
+        nearPlayer: false,
         offset: 0,
         items
       };
@@ -616,6 +620,20 @@
           kz.temp = Math.max(30, kz.temp - 28);
           spawnParticles(kz.x, kz.y, 10, '#6fd3ff', 95, 0.5, 2.2);
         }
+      }
+    }
+
+    // Interact with nearby conveyor belts: smoothly reverse direction & boost amber transport
+    for (const b of conveyorBelts) {
+      const px = player.x - b.x1;
+      const py = player.y - b.y1;
+      const proj = Math.max(0, Math.min(b.len, px * b.dx + py * b.dy));
+      const cx = b.x1 + b.dx * proj;
+      const cy = b.y1 + b.dy * proj;
+      if (Math.hypot(player.x - cx, player.y - cy) <= maxR * 0.85) {
+        b.dir *= -1;
+        b.boostTimer = 1.6;
+        spawnParticles(cx, cy, 12, '#ffd36e', 95, 0.5, 2.2);
       }
     }
 
@@ -808,20 +826,30 @@
       player.heat = Math.max(0, player.heat - def.heatDrain * dt);
     }
 
-    // Animate moving conveyor belts & amber materials (also gently pushes explorer)
+    // Animate moving conveyor belts & amber materials smoothly between kiln zones
     for (const b of conveyorBelts) {
-      b.offset = (b.offset + b.speed * dt) % 24;
+      if (b.boostTimer > 0) b.boostTimer = Math.max(0, b.boostTimer - dt);
+      const targetSpd = b.speed * b.dir * (b.boostTimer > 0 ? 1.8 : 1.0);
+      b.currentSpeed += (targetSpd - b.currentSpeed) * Math.min(1, 6 * dt);
+      b.offset = ((b.offset + b.currentSpeed * dt) % 24 + 24) % 24;
+
       for (const it of b.items) {
-        it.t = (it.t + (b.speed * dt) / b.len) % 1;
+        it.t = ((it.t + (b.currentSpeed * dt) / b.len) % 1 + 1) % 1;
       }
-      // Subtle belt drift if explorer stands on the conveyor
+
+      // Check proximity for interaction prompt & gentle drift on belt
       const px = player.x - b.x1;
       const py = player.y - b.y1;
       const proj = px * b.dx + py * b.dy;
+      const clamped = Math.max(0, Math.min(b.len, proj));
+      const cx = b.x1 + b.dx * clamped;
+      const cy = b.y1 + b.dy * clamped;
+      b.nearPlayer = state === 'playing' && Math.hypot(player.x - cx, player.y - cy) <= 78;
+
       if (proj >= 0 && proj <= b.len) {
         const perp = Math.abs(px * (-b.dy) + py * b.dx);
         if (perp <= b.width * 0.65) {
-          moveWithCollisions(player, b.dx * b.speed * 0.35 * dt, b.dy * b.speed * 0.35 * dt);
+          moveWithCollisions(player, b.dx * b.currentSpeed * 0.35 * dt, b.dy * b.currentSpeed * 0.35 * dt);
         }
       }
     }
@@ -1178,22 +1206,23 @@
       ctx.translate(b.x1, b.y1);
       ctx.rotate(angle);
 
-      // Belt track base & brass rails
+      // Belt track base & brass rails (glows when player is near to interact)
       ctx.fillStyle = '#2a1d14';
       ctx.fillRect(0, -b.width / 2, b.len, b.width);
-      ctx.fillStyle = '#b98234';
+      ctx.fillStyle = b.boostTimer > 0 ? '#ffe291' : b.nearPlayer ? '#ffd36e' : '#b98234';
       ctx.fillRect(0, -b.width / 2, b.len, 2.5);
       ctx.fillRect(0, b.width / 2 - 2.5, b.len, 2.5);
 
-      // Animated scrolling slats / directional chevrons
-      ctx.strokeStyle = 'rgba(255, 200, 100, 0.32)';
+      // Animated scrolling slats / directional chevrons matching current direction
+      ctx.strokeStyle = b.boostTimer > 0 ? 'rgba(255, 224, 130, 0.72)' : 'rgba(255, 200, 100, 0.35)';
       ctx.lineWidth = 2;
-      for (let x = b.offset - 24; x < b.len; x += 24) {
-        if (x < 0 || x + 6 > b.len) continue;
+      const chevDir = b.currentSpeed >= 0 ? 1 : -1;
+      for (let x = b.offset - 24; x < b.len + 24; x += 24) {
+        if (x < 4 || x > b.len - 4) continue;
         ctx.beginPath();
-        ctx.moveTo(x, -b.width / 2 + 5);
-        ctx.lineTo(x + 6, 0);
-        ctx.lineTo(x, b.width / 2 - 5);
+        ctx.moveTo(x - 3 * chevDir, -b.width / 2 + 5);
+        ctx.lineTo(x + 3 * chevDir, 0);
+        ctx.lineTo(x - 3 * chevDir, b.width / 2 - 5);
         ctx.stroke();
       }
 
@@ -1204,12 +1233,16 @@
       ctx.arc(b.len, 0, b.width * 0.42, 0, Math.PI * 2);
       ctx.fill();
 
-      // Transported amber materials gliding along the belt
+      // Transported amber materials gliding smoothly between kiln zones
       for (const it of b.items) {
         const ix = it.t * b.len;
         const bob = Math.sin(time * 5 + it.phase) * 1.2;
+        // Smooth ease/fade at belt ends so items enter and leave cleanly
+        const edgeFade = Math.min(1, it.t * 8, (1 - it.t) * 8);
         ctx.save();
         ctx.translate(ix, bob);
+        ctx.scale(0.6 + 0.4 * edgeFade, 0.6 + 0.4 * edgeFade);
+        ctx.globalAlpha = edgeFade;
         if (it.kind === 'resin') {
           ctx.fillStyle = '#f5a623';
           ctx.shadowColor = '#f5a623';
@@ -1228,6 +1261,16 @@
           ctx.shadowBlur = 8;
           ctx.fillRect(-4.5, -4.5, 9, 9);
         }
+        ctx.restore();
+      }
+
+      // Interaction prompt when explorer is near the conveyor belt
+      if (b.nearPlayer) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 224, 140, 0.9)';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.boostTimer > 0 ? 'BOOSTED!' : 'REVERSE [SPACE]', b.len * 0.5, -b.width / 2 - 7);
         ctx.restore();
       }
 
