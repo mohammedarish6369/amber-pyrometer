@@ -988,7 +988,31 @@
       }
     }
 
-    // Exit Gate
+    // Victory / Level Completion when all Kiln Zones are regulated
+    const allKilnsRegulated = kilnZones.length > 0 && kilnZones.every((kz) => kz.activated && !kz.melted);
+    if (allKilnsRegulated) {
+      audio.gateOpen();
+      if (levelIndex < LEVELS.length - 1) {
+        state = 'level_clear';
+        showOverlay(
+          'ALL KILNS REGULATED',
+          `Every fragile amber core is stabilized! Ready for ${LEVELS[levelIndex + 1].name}.`,
+          `<span>Kilns: ${kilnZones.length}/${kilnZones.length}</span><span>Shards: ${totalShards}</span><span>Temp: ${Math.round(player.heat)}°C</span>`,
+          'NEXT LEVEL'
+        );
+      } else {
+        state = 'victory';
+        showOverlay(
+          'THE SANCTUM REIGNITED',
+          'All kiln zones across the amber cavern are regulated. You saved the fragile cores!',
+          `<span>Total Shards: ${totalShards}</span><span>Final Temp: ${Math.round(player.heat)}°C</span>`,
+          'PLAY AGAIN'
+        );
+      }
+      return;
+    }
+
+    // Exit Gate (alternate clear when all braziers are lit)
     if (exitGate.open && Math.hypot(exitGate.x - player.x, exitGate.y - player.y) < 28) {
       if (levelIndex < LEVELS.length - 1) {
         state = 'level_clear';
@@ -996,7 +1020,7 @@
           'CHAMBER CLEARED',
           `The heat holds steady. Descend deeper into ${LEVELS[levelIndex + 1].name}.`,
           `<span>Shards: ${totalShards}</span><span>Temp: ${Math.round(player.heat)}°C</span>`,
-          'DESCEND'
+          'NEXT LEVEL'
         );
       } else {
         state = 'victory';
