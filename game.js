@@ -238,6 +238,26 @@
         '#.......#E#....B...#',
         '####################'
       ]
+    },
+    {
+      name: 'IV · The Abyssal Amber Core',
+      ambientDarkness: 0.78,
+      heatDrain: 4.3,
+      map: [
+        '####################',
+        '#B..S..#..W..#..S.B#',
+        '#.####.#.###.#.###.#',
+        '#....#...#.#...#...#',
+        '#.##.###.#P#.###.#.#',
+        '#..W.....#.#.....W.#',
+        '####.###.....###.###',
+        '#..S.#...#W#...#..S#',
+        '#.##.#.#.###.#.#.#.#',
+        '#..B.#.#..W..#.#.B.#',
+        '#..S...#..E..#...S.#',
+        '#......###.###.....#',
+        '####################'
+      ]
     }
   ];
 
@@ -490,7 +510,13 @@
       [{ c: 6, r: 6, colorIdx: 0 }, { c: 13, r: 6, colorIdx: 1 }], // Tutorial: Amber & Cyan
       [{ c: 6, r: 4, colorIdx: 1 }, { c: 13, r: 9, colorIdx: 2 }], // Chamber I: Cyan, Ruby
       [{ c: 4, r: 5, colorIdx: 3 }, { c: 14, r: 3, colorIdx: 1 }, { c: 9, r: 10, colorIdx: 0 }], // Chamber II: Emerald, Cyan, Amber
-      [{ c: 3, r: 6, colorIdx: 2 }, { c: 16, r: 6, colorIdx: 3 }, { c: 9, r: 9, colorIdx: 0 }] // Chamber III: Ruby, Emerald, Amber
+      [{ c: 3, r: 6, colorIdx: 2 }, { c: 16, r: 6, colorIdx: 3 }, { c: 9, r: 9, colorIdx: 0 }], // Chamber III: Ruby, Emerald, Amber
+      [
+        { c: 4, r: 3, colorIdx: 2 },   // Top-left: Ruby [3]
+        { c: 15, r: 3, colorIdx: 3 },  // Top-right: Emerald [4]
+        { c: 4, r: 10, colorIdx: 0 },  // Bottom-left: Amber [1]
+        { c: 15, r: 10, colorIdx: 1 }  // Bottom-right: Cyan [2]
+      ] // Chamber IV: All 4 colors!
     ];
     kilnZones = (zoneSpecs[idx] || zoneSpecs[0]).map((z) => {
       const pos = tileCenter(z.c, z.r);
@@ -527,6 +553,11 @@
       [
         { c1: 3, r1: 7, c2: 9, r2: 7, speed: 52 },
         { c1: 10, r1: 9, c2: 16, r2: 9, speed: 52 }
+      ],
+      [
+        { c1: 4, r1: 5, c2: 15, r2: 5, speed: 62 },
+        { c1: 6, r1: 10, c2: 13, r2: 10, speed: 58 },
+        { c1: 9, r1: 6, c2: 9, r2: 9, speed: 56 }
       ]
     ];
     conveyorBelts = (beltSpecs[idx] || beltSpecs[0]).map((b) => {
