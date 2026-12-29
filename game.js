@@ -919,17 +919,24 @@
       const dist = Math.hypot(kz.x - player.x, kz.y - player.y);
       const inZone = dist <= kz.r + 8;
 
-      // Ambient temperature drift: warms up when active or player is inside; cools naturally otherwise
+      // Scaled temperature drift: deeper chambers heat up faster and demand active regulation
+      const heatScale = (LEVELS[levelIndex] && LEVELS[levelIndex].isTutorial)
+        ? 0.75
+        : 1.0 + levelIndex * 0.22;
+
       if (inZone && pyroMatch.selectedIdx === kz.colorIdx) {
-        kz.temp += 14 * dt;
+        kz.temp += 18 * heatScale * dt;
       } else if (inZone && pyroMatch.selectedIdx === 1) {
         // Cyan filament helps stabilize / vent heat
-        kz.temp = Math.max(25, kz.temp - 12 * dt);
+        kz.temp = Math.max(25, kz.temp - 15 * dt);
       } else if (kz.activated) {
-        // Activated cores gently heat up and must be monitored/vented
-        kz.temp += 2.6 * dt;
+        // Activated cores steadily heat up and must be monitored & vented across the cavern
+        kz.temp += 4.2 * heatScale * dt;
+      } else if (levelIndex >= 2) {
+        // In deeper chambers, even unactivated kilns slowly absorb ambient furnace heat
+        kz.temp += 1.4 * heatScale * dt;
       } else {
-        kz.temp = Math.max(28, kz.temp - 3.5 * dt);
+        kz.temp = Math.max(28, kz.temp - 2.4 * dt);
       }
 
       // Overheat warning sparks
