@@ -97,11 +97,16 @@
 
     <!-- Chamber Transition / Victory / Game Over -->
     <div id="message-overlay" class="overlay hidden">
-      <div class="panel">
+      <div class="panel" id="msg-panel">
+        <div class="emblem" id="msg-emblem"></div>
         <h2 id="msg-title">CHAMBER CLEARED</h2>
         <p id="msg-body" class="subtitle"></p>
         <div id="msg-stats" class="stats-row"></div>
-        <button id="msg-btn" class="btn-primary">CONTINUE</button>
+        <div class="menu-actions">
+          <button id="msg-btn" class="btn-primary">CONTINUE</button>
+          <button id="msg-restart-btn" class="btn-secondary">RESTART</button>
+          <button id="msg-menu-btn" class="btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>

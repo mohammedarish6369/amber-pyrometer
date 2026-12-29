@@ -440,3 +440,25 @@ h2 {
   color: var(--amber-bright);
   transform: translateY(-1px);
 }
+
+#msg-panel.victory {
+  border-color: rgba(74, 222, 128, 0.65);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 36px rgba(74, 222, 128, 0.22);
+}
+
+#msg-panel.gameover {
+  border-color: rgba(255, 77, 109, 0.65);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 36px rgba(255, 77, 109, 0.22);
+}
+
+#msg-emblem.victory {
+  border-color: #4ade80;
+  background: radial-gradient(circle, #dcfce7 0%, #4ade80 48%, rgba(74, 222, 128, 0.2) 78%, transparent 100%);
+  box-shadow: 0 0 28px rgba(74, 222, 128, 0.65);
+}
+
+#msg-emblem.gameover {
+  border-color: #ff4d6d;
+  background: radial-gradient(circle, #ffd6df 0%, #ff4d6d 48%, rgba(255, 77, 109, 0.2) 78%, transparent 100%);
+  box-shadow: 0 0 28px rgba(255, 77, 109, 0.65);
+}

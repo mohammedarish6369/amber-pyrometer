@@ -18,6 +18,10 @@
   const messageOverlay = document.getElementById('message-overlay');
   const startBtn = document.getElementById('start-btn');
   const msgBtn = document.getElementById('msg-btn');
+  const msgRestartBtn = document.getElementById('msg-restart-btn');
+  const msgMenuBtn = document.getElementById('msg-menu-btn');
+  const msgPanel = document.getElementById('msg-panel');
+  const msgEmblem = document.getElementById('msg-emblem');
   const msgTitle = document.getElementById('msg-title');
   const msgBody = document.getElementById('msg-body');
   const msgStats = document.getElementById('msg-stats');
@@ -464,6 +468,26 @@
       state = 'playing';
     }
   });
+
+  if (msgRestartBtn) {
+    msgRestartBtn.addEventListener('click', () => {
+      audio.init();
+      messageOverlay.classList.add('hidden');
+      loadLevel(levelIndex, false);
+      state = 'playing';
+    });
+  }
+
+  if (msgMenuBtn) {
+    msgMenuBtn.addEventListener('click', () => {
+      audio.init();
+      messageOverlay.classList.add('hidden');
+      hud.classList.add('hidden');
+      controlsHint.classList.add('hidden');
+      startOverlay.classList.remove('hidden');
+      state = 'start';
+    });
+  }
 
   // --- Helpers ---
   function tileCenter(c, r) {
@@ -1214,6 +1238,17 @@
     msgBody.textContent = body;
     msgStats.innerHTML = statsHtml;
     msgBtn.textContent = btnText;
+    if (msgPanel && msgEmblem) {
+      msgPanel.classList.remove('victory', 'gameover');
+      msgEmblem.classList.remove('victory', 'gameover');
+      if (state === 'victory' || state === 'level_clear') {
+        msgPanel.classList.add('victory');
+        msgEmblem.classList.add('victory');
+      } else if (state === 'game_over') {
+        msgPanel.classList.add('gameover');
+        msgEmblem.classList.add('gameover');
+      }
+    }
     messageOverlay.classList.remove('hidden');
   }
 
