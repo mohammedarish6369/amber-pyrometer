@@ -1044,8 +1044,8 @@
       }
     }
 
-    // Victory / Level Completion when all Kiln Zones are regulated
-    const allKilnsRegulated = kilnZones.length > 0 && kilnZones.every((kz) => kz.activated && !kz.melted);
+    // Victory / Level Completion: strictly requires EVERY kiln zone to be activated, unmelted, and safe (<= 75°C)
+    const allKilnsRegulated = kilnZones.length > 0 && kilnZones.every((kz) => kz.activated && !kz.melted && kz.temp <= 75);
     if (allKilnsRegulated) {
       audio.gateOpen();
       if (levelIndex < LEVELS.length - 1) {
@@ -1068,8 +1068,8 @@
       return;
     }
 
-    // Exit Gate (alternate clear when all braziers are lit)
-    if (exitGate.open && Math.hypot(exitGate.x - player.x, exitGate.y - player.y) < 28) {
+    // Exit Gate only clears once all kilns are also regulated
+    if (exitGate.open && allKilnsRegulated && Math.hypot(exitGate.x - player.x, exitGate.y - player.y) < 28) {
       if (levelIndex < LEVELS.length - 1) {
         state = 'level_clear';
         showOverlay(
