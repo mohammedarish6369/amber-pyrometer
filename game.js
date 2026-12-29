@@ -236,6 +236,7 @@
   let crystals = [];
   let dustMotes = [];
   let kilnZones = [];
+  let conveyorBelts = [];
   let exitGate = { x: 0, y: 0, open: false };
 
   // Seeded pseudo-random helper for deterministic cave details
@@ -483,6 +484,48 @@
         melted: false,
         coolTimer: 0,
         pulse: Math.random() * Math.PI * 2
+      };
+    });
+
+    // Moving conveyor belts transporting amber materials around the kiln zones
+    const beltSpecs = [
+      [
+        { c1: 6, r1: 5, c2: 13, r2: 5, speed: 52 },
+        { c1: 13, r1: 9, c2: 13, r2: 6, speed: 46 }
+      ],
+      [
+        { c1: 4, r1: 6, c2: 9, r2: 6, speed: 50 },
+        { c1: 9, r1: 10, c2: 14, r2: 10, speed: 54 }
+      ],
+      [
+        { c1: 3, r1: 7, c2: 9, r2: 7, speed: 52 },
+        { c1: 10, r1: 9, c2: 16, r2: 9, speed: 52 }
+      ]
+    ];
+    conveyorBelts = (beltSpecs[idx] || beltSpecs[0]).map((b) => {
+      const p1 = tileCenter(b.c1, b.r1);
+      const p2 = tileCenter(b.c2, b.r2);
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const items = [];
+      const count = Math.max(2, Math.floor(len / 85));
+      for (let i = 0; i < count; i++) {
+        items.push({
+          t: i / count,
+          kind: i % 2 === 0 ? 'resin' : 'shard',
+          phase: i * 1.3
+        });
+      }
+      return {
+        x1: p1.x, y1: p1.y,
+        x2: p2.x, y2: p2.y,
+        dx: dx / len, dy: dy / len,
+        len,
+        width: 24,
+        speed: b.speed,
+        offset: 0,
+        items
       };
     });
     // Generate glowing crystal clusters & ambient golden dust motes
@@ -736,6 +779,24 @@
       player.heat = Math.min(player.maxHeat, player.heat + 16 * dt);
     } else {
       player.heat = Math.max(0, player.heat - def.heatDrain * dt);
+    }
+
+    // Animate moving conveyor belts & amber materials (also gently pushes explorer)
+    for (const b of conveyorBelts) {
+      b.offset = (b.offset + b.speed * dt) % 24;
+      for (const it of b.items) {
+        it.t = (it.t + (b.speed * dt) / b.len) % 1;
+      }
+      // Subtle belt drift if explorer stands on the conveyor
+      const px = player.x - b.x1;
+      const py = player.y - b.y1;
+      const proj = px * b.dx + py * b.dy;
+      if (proj >= 0 && proj <= b.len) {
+        const perp = Math.abs(px * (-b.dy) + py * b.dx);
+        if (perp <= b.width * 0.65) {
+          moveWithCollisions(player, b.dx * b.speed * 0.35 * dt, b.dy * b.speed * 0.35 * dt);
+        }
+      }
     }
 
     // Kiln Zones (require specific filament color & safe temperature to protect fragile cores)
@@ -1048,6 +1109,69 @@
         ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
+    }
+
+    // Draw moving conveyor belts transporting amber materials around kiln zones
+    for (const b of conveyorBelts) {
+      const angle = Math.atan2(b.y2 - b.y1, b.x2 - b.x1);
+      ctx.save();
+      ctx.translate(b.x1, b.y1);
+      ctx.rotate(angle);
+
+      // Belt track base & brass rails
+      ctx.fillStyle = '#2a1d14';
+      ctx.fillRect(0, -b.width / 2, b.len, b.width);
+      ctx.fillStyle = '#b98234';
+      ctx.fillRect(0, -b.width / 2, b.len, 2.5);
+      ctx.fillRect(0, b.width / 2 - 2.5, b.len, 2.5);
+
+      // Animated scrolling slats / directional chevrons
+      ctx.strokeStyle = 'rgba(255, 200, 100, 0.32)';
+      ctx.lineWidth = 2;
+      for (let x = b.offset - 24; x < b.len; x += 24) {
+        if (x < 0 || x + 6 > b.len) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, -b.width / 2 + 5);
+        ctx.lineTo(x + 6, 0);
+        ctx.lineTo(x, b.width / 2 - 5);
+        ctx.stroke();
+      }
+
+      // End rollers
+      ctx.fillStyle = '#d99b43';
+      ctx.beginPath();
+      ctx.arc(0, 0, b.width * 0.42, 0, Math.PI * 2);
+      ctx.arc(b.len, 0, b.width * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Transported amber materials gliding along the belt
+      for (const it of b.items) {
+        const ix = it.t * b.len;
+        const bob = Math.sin(time * 5 + it.phase) * 1.2;
+        ctx.save();
+        ctx.translate(ix, bob);
+        if (it.kind === 'resin') {
+          ctx.fillStyle = '#f5a623';
+          ctx.shadowColor = '#f5a623';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffe9a6';
+          ctx.beginPath();
+          ctx.arc(-1.5, -1.5, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#ffd36e';
+          ctx.shadowColor = '#ffaa22';
+          ctx.shadowBlur = 8;
+          ctx.fillRect(-4.5, -4.5, 9, 9);
+        }
+        ctx.restore();
+      }
+
       ctx.restore();
     }
 
