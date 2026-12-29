@@ -100,6 +100,16 @@
     },
     matchFail() {
       this.tone(180, 110, 0.22, 'sawtooth', 0.07);
+    },
+    conveyorShift() {
+      this.tone(220, 140, 0.16, 'sawtooth', 0.055);
+      setTimeout(() => this.tone(330, 440, 0.14, 'triangle', 0.05), 90);
+    },
+    overheatWarn() {
+      this.tone(580, 460, 0.09, 'square', 0.035);
+    },
+    dripSplash() {
+      this.tone(210, 85, 0.16, 'triangle', 0.065);
     }
   };
 
@@ -147,7 +157,7 @@
           const my = (b.y1 + b.y2) * 0.5;
           spawnParticles(mx, my, 16, '#ff9d2e', 110, 0.65, 2.6);
         }
-        audio.tone(420, 210, 0.28, 'sawtooth', 0.08);
+        audio.conveyorShift();
       }
       player.heat = Math.min(player.maxHeat, player.heat + 18);
       player.pulseCooldown = 0;
@@ -988,9 +998,12 @@
         kz.temp = Math.max(28, kz.temp - 2.4 * dt);
       }
 
-      // Overheat warning sparks
+      // Overheat warning sparks & soft temperature alert beep
       if (kz.temp >= 78 && Math.random() < 0.25) {
         spawnParticles(kz.x + (Math.random() - 0.5) * 20, kz.y, 1, '#ff4d6d', 45, 0.45, 2.2);
+      }
+      if (kz.temp >= 84 && Math.floor(time * 2) !== Math.floor((time - dt) * 2)) {
+        audio.overheatWarn();
       }
 
       // Fragile core melts if temperature hits maxTemp
@@ -1195,8 +1208,8 @@
           d.dropY = d.y;
           d.phase = 'hardened';
           d.timer = 4.2;
-          audio.tone(150, 75, 0.14, 'triangle', 0.06);
-          spawnParticles(d.x, d.y, 12, '#f5a623', 95, 0.45, 2.4);
+          audio.dripSplash();
+          spawnParticles(d.x, d.y, 16, '#ffd36e', 110, 0.5, 2.8);
           // Damage player if hit by falling drip impact
           if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + d.r && player.invuln <= 0) {
             player.heat = Math.max(0, player.heat - 14);
