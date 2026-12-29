@@ -1139,6 +1139,137 @@
     }
     ctx.globalCompositeOperation = 'source-over';
 
+    // Diegetic Amber Resin Pyrometer with two connected nodes & distinct colored filaments
+    if (state === 'playing') {
+      drawResinPyrometer();
+    }
+
+    ctx.restore();
+  }
+
+  function drawResinPyrometer() {
+    const cx = canvas.width - 104;
+    const cy = canvas.height - 64;
+    const n1 = { x: cx - 44, y: cy }; // Left node: Heat filament (amber-orange / crimson)
+    const n2 = { x: cx + 44, y: cy }; // Right node: Pulse filament (cyan-teal)
+    const r = 24;
+
+    const heatRatio = Math.max(0, Math.min(1, player.heat / player.maxHeat));
+    const pulseRatio = Math.max(0, Math.min(1, 1 - player.pulseCooldown / player.pulseMaxCooldown));
+
+    ctx.save();
+
+    // Brass backing plate
+    ctx.fillStyle = 'rgba(18, 11, 7, 0.78)';
+    ctx.strokeStyle = 'rgba(217, 155, 67, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 82, cy - 38, 164, 76, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // Connecting brass-and-glass conduit between the two nodes
+    ctx.strokeStyle = '#6e491c';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(n1.x + r - 4, n1.y);
+    ctx.lineTo(n2.x - r + 4, n2.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 210, 125, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(n1.x + r - 2, n1.y);
+    ctx.lineTo(n2.x - r + 2, n2.y);
+    ctx.stroke();
+
+    // Traveling energy spark along the conduit
+    const sparkT = (Math.sin(time * 2.8) + 1) * 0.5;
+    const sx = n1.x + r - 2 + (n2.x - n1.x - 2 * r + 4) * sparkT;
+    ctx.beginPath();
+    ctx.arc(sx, cy, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = sparkT < 0.5 ? '#ffaa33' : '#5ef2d6';
+    ctx.shadowColor = sparkT < 0.5 ? '#ffaa33' : '#5ef2d6';
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Draw both amber resin nodes with different colored filaments
+    drawResinNode(n1.x, n1.y, r, {
+      glowColor: heatRatio > 0.35 ? '#ff9d2e' : '#ff4d2e',
+      filamentColor: heatRatio > 0.35 ? '#ffd466' : '#ff7b54',
+      intensity: 0.4 + heatRatio * 0.6,
+      label: 'HEAT',
+      coilPhase: time * 7
+    });
+
+    drawResinNode(n2.x, n2.y, r, {
+      glowColor: '#2de2c6',
+      filamentColor: pulseRatio >= 0.99 ? '#b8fff3' : '#4ad8c4',
+      intensity: 0.25 + pulseRatio * 0.75,
+      label: 'PULSE',
+      coilPhase: time * 9 + 1.7
+    });
+
+    ctx.restore();
+  }
+
+  function drawResinNode(x, y, r, opts) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Translucent fossilized amber resin dome
+    const rg = ctx.createRadialGradient(-r * 0.25, -r * 0.3, 2, 0, 0, r);
+    rg.addColorStop(0, 'rgba(255, 224, 140, 0.42)');
+    rg.addColorStop(0.55, 'rgba(196, 118, 28, 0.38)');
+    rg.addColorStop(1, 'rgba(84, 42, 10, 0.85)');
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    // Inner filament glow
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
+    ctx.fillStyle = opts.glowColor;
+    ctx.globalAlpha = 0.22 * opts.intensity;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Glowing coiled filament inside the resin node
+    ctx.strokeStyle = opts.filamentColor;
+    ctx.shadowColor = opts.glowColor;
+    ctx.shadowBlur = 12 * opts.intensity;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = -3; i <= 3; i++) {
+      const fx = i * 3.8;
+      const fy = Math.sin(i * 1.6 + opts.coilPhase) * 6.5;
+      if (i === -3) ctx.moveTo(fx, fy);
+      else ctx.lineTo(fx, fy);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Glassy resin specular highlight
+    ctx.beginPath();
+    ctx.ellipse(-7, -9, 6, 3.2, -0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 250, 225, 0.35)';
+    ctx.fill();
+
+    // Brass mounting ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#d99b43';
+    ctx.stroke();
+
+    // Tiny brass label
+    ctx.fillStyle = 'rgba(243, 232, 210, 0.78)';
+    ctx.font = 'bold 8px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(opts.label, 0, r + 10);
+
     ctx.restore();
   }
 
