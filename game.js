@@ -505,6 +505,8 @@
         maxTemp: 100,
         melted: false,
         coolTimer: 0,
+        safeTime: 0,
+        safeBonusFlash: 0,
         pulse: Math.random() * Math.PI * 2
       };
     });
@@ -872,7 +874,25 @@
         continue;
       }
 
-      if (kz.activated) continue;
+      if (kz.activated) {
+        // Reward maintaining an activated kiln inside the safe range (40°C - 75°C)
+        if (kz.temp >= 40 && kz.temp <= 75) {
+          kz.safeTime += dt;
+          if (kz.safeTime >= 4.0) {
+            kz.safeTime = 0;
+            kz.safeBonusFlash = 1.0;
+            totalShards++;
+            player.heat = Math.min(player.maxHeat, player.heat + 6);
+            audio.shard();
+            spawnParticles(kz.x, kz.y, 12, '#4ade80', 85, 0.55, 2.4);
+            updateHUD();
+          }
+        } else {
+          kz.safeTime = Math.max(0, kz.safeTime - dt * 0.5);
+        }
+        if (kz.safeBonusFlash > 0) kz.safeBonusFlash = Math.max(0, kz.safeBonusFlash - dt * 1.2);
+        continue;
+      }
 
       if (inZone && pyroMatch.selectedIdx === kz.colorIdx) {
         kz.progress = Math.min(1, kz.progress + dt * 1.25);
@@ -1339,24 +1359,38 @@
         ctx.fillText(`${col.name} [${kz.colorIdx + 1}]`, 0, -kz.r - 5);
       }
 
-      // Live temperature indicator arc & °C readout below each kiln zone
+      // Live temperature gauge arc with highlighted SAFE range (40°C - 75°C)
       const tempRatio = Math.max(0, Math.min(1, kz.temp / kz.maxTemp));
-      const tempColor = kz.temp >= 80 ? '#ff4d6d' : kz.temp >= 60 ? '#ff9d2e' : '#4ade80';
+      const inSafeRange = kz.temp >= 40 && kz.temp <= 75;
+      const tempColor = kz.temp >= 80 ? '#ff4d6d' : inSafeRange ? '#4ade80' : '#ff9d2e';
+      const arcStart = Math.PI * 0.15;
+      const arcSpan = Math.PI * 0.7;
+
+      // Track background
       ctx.beginPath();
-      ctx.arc(0, 0, kz.r + 5, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.arc(0, 0, kz.r + 5, arcStart, arcStart + arcSpan);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.stroke();
 
+      // Safe range bracket (40% to 75%)
       ctx.beginPath();
-      ctx.arc(0, 0, kz.r + 5, Math.PI * 0.15, Math.PI * 0.15 + Math.PI * 0.7 * tempRatio);
+      ctx.arc(0, 0, kz.r + 5, arcStart + arcSpan * 0.4, arcStart + arcSpan * 0.75);
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.42)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Active temperature fill
+      ctx.beginPath();
+      ctx.arc(0, 0, kz.r + 5, arcStart, arcStart + arcSpan * tempRatio);
       ctx.strokeStyle = tempColor;
       ctx.lineWidth = 3;
       ctx.stroke();
 
       ctx.fillStyle = tempColor;
       ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`${Math.round(kz.temp)}°C`, 0, kz.r + 16);
+      const suffix = kz.safeBonusFlash > 0 ? ' · SAFE +1!' : inSafeRange ? ' · SAFE' : '';
+      ctx.fillText(`${Math.round(kz.temp)}°C${suffix}`, 0, kz.r + 16);
 
       ctx.restore();
     }
