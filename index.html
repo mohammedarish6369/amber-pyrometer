@@ -61,21 +61,37 @@
       <span><kbd>R</kbd> Restart</span>
     </div>
 
-    <!-- Start Overlay -->
+    <!-- Start / Main Menu Overlay -->
     <div id="start-overlay" class="overlay">
       <div class="panel">
         <div class="emblem"></div>
         <h1>AMBER PYROMETER</h1>
         <p class="subtitle">
-          Carry the dying flame through the sunken ruins.<br />
-          Ignite the ancient braziers before your pyrometer freezes.
+          Carry the dying flame through the fossilized amber cavern.<br />
+          Match filaments, cool fragile cores, and regulate every kiln.
         </p>
-        <div class="legend">
-          <div><span class="swatch amber"></span> Ignite Braziers to unseal the gate</div>
-          <div><span class="swatch shard"></span> Gather Amber Shards for warmth</div>
-          <div><span class="swatch wraith"></span> Pulse away Chill Wraiths</div>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="btn-primary">PLAY</button>
+          <button id="howto-btn" class="btn-secondary">INSTRUCTIONS</button>
         </div>
-        <button id="start-btn" class="btn-primary">IGNITE &amp; ENTER</button>
+
+        <div id="howto-panel" class="legend hidden">
+          <div><span class="swatch amber"></span> <b>WASD / Arrows</b> Move · <b>Shift</b> Dash · <b>R</b> Restart</div>
+          <div><span class="swatch shard"></span> <b>1–4 / Q / E</b> Select Filament · <b>F</b> Activate Pyrometer</div>
+          <div><span class="swatch wraith"></span> <b>Space / Click</b> Amber Pulse (cool kilns &amp; reverse belts)</div>
+        </div>
+
+        <div class="level-select">
+          <div class="level-select-label">SELECT CHAMBER</div>
+          <div class="level-btns">
+            <button class="lvl-btn" data-level="0">Tutorial</button>
+            <button class="lvl-btn" data-level="1">I</button>
+            <button class="lvl-btn" data-level="2">II</button>
+            <button class="lvl-btn" data-level="3">III</button>
+            <button class="lvl-btn" data-level="4">IV</button>
+          </div>
+        </div>
       </div>
     </div>
 

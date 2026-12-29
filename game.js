@@ -425,6 +425,28 @@
     state = 'playing';
   });
 
+  const howtoBtn = document.getElementById('howto-btn');
+  const howtoPanel = document.getElementById('howto-panel');
+  if (howtoBtn && howtoPanel) {
+    howtoBtn.addEventListener('click', () => {
+      howtoPanel.classList.toggle('hidden');
+    });
+  }
+
+  document.querySelectorAll('.lvl-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.init();
+      const idx = Number(btn.getAttribute('data-level')) || 0;
+      totalShards = 0;
+      levelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
+      startOverlay.classList.add('hidden');
+      hud.classList.remove('hidden');
+      controlsHint.classList.remove('hidden');
+      loadLevel(levelIndex, false);
+      state = 'playing';
+    });
+  });
+
   msgBtn.addEventListener('click', () => {
     audio.init();
     messageOverlay.classList.add('hidden');

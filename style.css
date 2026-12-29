@@ -375,3 +375,68 @@ h2 {
 .btn-primary:active {
   transform: translateY(1px);
 }
+
+.menu-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.btn-secondary {
+  background: rgba(255, 211, 110, 0.1);
+  color: var(--amber-bright);
+  border: 1px solid rgba(255, 211, 110, 0.45);
+  border-radius: 8px;
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.12s;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 211, 110, 0.2);
+  transform: translateY(-1px);
+}
+
+.level-select {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(217, 155, 67, 0.22);
+}
+
+.level-select-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.level-btns {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.lvl-btn {
+  background: rgba(245, 166, 35, 0.12);
+  color: var(--text);
+  border: 1px solid rgba(217, 155, 67, 0.4);
+  border-radius: 7px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.lvl-btn:hover {
+  background: rgba(245, 166, 35, 0.28);
+  border-color: var(--amber-bright);
+  color: var(--amber-bright);
+  transform: translateY(-1px);
+}
