@@ -154,6 +154,59 @@ html, body {
   display: inline-block;
 }
 
+.hud-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+#cores-strip {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+
+.core-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(14, 11, 9, 0.78);
+  border: 1px solid rgba(217, 155, 67, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.core-badge.safe {
+  border-color: rgba(74, 222, 128, 0.75);
+  color: #4ade80;
+}
+
+.core-badge.hot {
+  border-color: rgba(255, 157, 46, 0.9);
+  color: #ffd36e;
+}
+
+.core-badge.melted {
+  border-color: rgba(255, 77, 109, 0.9);
+  color: #ff4d6d;
+}
+
+.score-dot {
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+}
+
+.act-dot {
+  background: #2de2c6;
+  box-shadow: 0 0 8px #2de2c6;
+}
+
 .brazier-dot {
   background: var(--amber);
   box-shadow: 0 0 8px var(--amber);

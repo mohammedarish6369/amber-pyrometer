@@ -26,6 +26,9 @@
   const pyroBarFill = document.getElementById('pyro-bar-fill');
   const pulseBarFill = document.getElementById('pulse-bar-fill');
   const levelTitleEl = document.getElementById('level-title');
+  const coresStripEl = document.getElementById('cores-strip');
+  const scoreCountEl = document.getElementById('score-count');
+  const activationCountEl = document.getElementById('activation-count');
   const brazierCountEl = document.getElementById('brazier-count');
   const shardCountEl = document.getElementById('shard-count');
 
@@ -1201,6 +1204,20 @@
     const lit = braziers.filter((b) => b.lit).length;
     brazierCountEl.textContent = `${lit}/${braziers.length}`;
     shardCountEl.textContent = `${totalShards}`;
+    if (scoreCountEl) {
+      const score = totalShards * 100 + pyroMatch.activationCount * 150 + kilnZones.filter((k) => k.activated).length * 250;
+      scoreCountEl.textContent = `${score}`;
+    }
+    if (activationCountEl) {
+      activationCountEl.textContent = `${pyroMatch.activationCount}`;
+    }
+    if (coresStripEl) {
+      coresStripEl.innerHTML = kilnZones.map((kz, i) => {
+        const cls = kz.melted ? 'melted' : kz.temp >= 76 ? 'hot' : kz.activated ? 'safe' : '';
+        const status = kz.melted ? 'MELT' : kz.temp >= 76 ? 'HOT' : kz.activated ? 'OK' : `${Math.round(kz.temp)}°`;
+        return `<span class="core-badge ${cls}">C${i + 1}:${status}</span>`;
+      }).join('');
+    }
   }
 
   // --- Rendering ---
