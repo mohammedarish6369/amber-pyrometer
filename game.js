@@ -159,6 +159,27 @@
   // Legend: '#' wall, '.' floor, 'P' player spawn, 'B' brazier, 'S' amber shard, 'W' wraith, 'E' exit gate
   const LEVELS = [
     {
+      name: 'Tutorial · The Training Kiln',
+      ambientDarkness: 0.46,
+      heatDrain: 0.9,
+      isTutorial: true,
+      map: [
+        '####################',
+        '#..................#',
+        '#..P.......S.......#',
+        '#..................#',
+        '#....B........B....#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#...S..........S...#',
+        '#..................#',
+        '#.........E........#',
+        '#..................#',
+        '####################'
+      ]
+    },
+    {
       name: 'I · The Fossilized Atrium',
       ambientDarkness: 0.62,
       heatDrain: 2.3,
@@ -466,6 +487,7 @@
     levelTitleEl.textContent = def.name;
     // Place Kiln Zones that require specific filament colors
     const zoneSpecs = [
+      [{ c: 6, r: 6, colorIdx: 0 }, { c: 13, r: 6, colorIdx: 1 }], // Tutorial: Amber & Cyan
       [{ c: 6, r: 4, colorIdx: 1 }, { c: 13, r: 9, colorIdx: 2 }], // Chamber I: Cyan, Ruby
       [{ c: 4, r: 5, colorIdx: 3 }, { c: 14, r: 3, colorIdx: 1 }, { c: 9, r: 10, colorIdx: 0 }], // Chamber II: Emerald, Cyan, Amber
       [{ c: 3, r: 6, colorIdx: 2 }, { c: 16, r: 6, colorIdx: 3 }, { c: 9, r: 9, colorIdx: 0 }] // Chamber III: Ruby, Emerald, Amber
@@ -489,6 +511,9 @@
 
     // Moving conveyor belts transporting amber materials around the kiln zones
     const beltSpecs = [
+      [
+        { c1: 6, r1: 8, c2: 13, r2: 8, speed: 42 } // Tutorial conveyor connecting the two kiln zones
+      ],
       [
         { c1: 6, r1: 5, c2: 13, r2: 5, speed: 52 },
         { c1: 13, r1: 9, c2: 13, r2: 6, speed: 46 }
@@ -1109,6 +1134,20 @@
         ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
+    }
+
+    // Draw tutorial guide signs directly on the cavern floor in the Training Kiln
+    if (LEVELS[levelIndex] && LEVELS[levelIndex].isTutorial) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255, 224, 140, 0.85)';
+      ctx.fillText('1. SELECT [1-4] OR [E] → MATCH & PRESS [F]', canvas.width * 0.5, 92);
+      ctx.fillStyle = 'rgba(111, 211, 255, 0.85)';
+      ctx.fillText('2. PRESS [SPACE] OR USE CYAN [2] TO COOL KILNS', canvas.width * 0.5, 114);
+      ctx.fillStyle = 'rgba(243, 232, 210, 0.72)';
+      ctx.fillText('3. LIGHT BOTH BRAZIERS TO OPEN THE EXIT GATE', canvas.width * 0.5, 560);
       ctx.restore();
     }
 
