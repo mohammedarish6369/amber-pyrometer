@@ -111,7 +111,9 @@
     shakeTimer: 0,
     activationGlow: 0,
     activationColor: '#ffd466',
-    streak: 0
+    streak: 0,
+    activationCount: 0,
+    conveyorWarningTimer: 0
   };
   function rollNewTarget() {
     let next = Math.floor(Math.random() * FILAMENT_COLORS.length);
@@ -127,6 +129,19 @@
       pyroMatch.activationGlow = 1.0;
       pyroMatch.activationColor = col.glow;
       pyroMatch.streak++;
+      pyroMatch.activationCount++;
+      // Every 3rd pyrometer activation reverses adjacent conveyor belt directions
+      if (pyroMatch.activationCount % 3 === 0 && conveyorBelts.length > 0) {
+        pyroMatch.conveyorWarningTimer = 2.6;
+        for (const b of conveyorBelts) {
+          b.dir *= -1;
+          b.boostTimer = 1.4;
+          const mx = (b.x1 + b.x2) * 0.5;
+          const my = (b.y1 + b.y2) * 0.5;
+          spawnParticles(mx, my, 16, '#ff9d2e', 110, 0.65, 2.6);
+        }
+        audio.tone(420, 210, 0.28, 'sawtooth', 0.08);
+      }
       player.heat = Math.min(player.maxHeat, player.heat + 18);
       player.pulseCooldown = 0;
       totalShards++;
@@ -773,6 +788,7 @@
     }
     if (pyroMatch.shakeTimer > 0) pyroMatch.shakeTimer = Math.max(0, pyroMatch.shakeTimer - dt);
     if (pyroMatch.activationGlow > 0) pyroMatch.activationGlow = Math.max(0, pyroMatch.activationGlow - dt * 1.15);
+    if (pyroMatch.conveyorWarningTimer > 0) pyroMatch.conveyorWarningTimer = Math.max(0, pyroMatch.conveyorWarningTimer - dt);
 
     // Input direction
     let ix = 0, iy = 0;
@@ -1793,6 +1809,27 @@
     // Diegetic Amber Resin Pyrometer with two connected nodes & distinct colored filaments
     if (state === 'playing') {
       drawResinPyrometer();
+    }
+
+    // Visual warning banner when conveyor belt directions reverse
+    if (state === 'playing' && pyroMatch.conveyorWarningTimer > 0) {
+      const flash = 0.65 + Math.sin(time * 16) * 0.35;
+      ctx.save();
+      ctx.translate(canvas.width * 0.5, 68);
+      ctx.globalAlpha = Math.min(1, pyroMatch.conveyorWarningTimer) * flash;
+      ctx.fillStyle = 'rgba(32, 12, 8, 0.88)';
+      ctx.strokeStyle = '#ff9d2e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-158, -17, 316, 34, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd36e';
+      ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ CONVEYOR DIRECTIONS REVERSED! ⚠', 0, 4);
+      ctx.restore();
     }
 
     ctx.restore();
