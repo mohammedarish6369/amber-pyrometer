@@ -183,7 +183,8 @@
     r: 13,
     vx: 0,
     vy: 0,
-    speed: 205,
+    speed: 215,
+    accel: 14,
     heat: 92,
     maxHeat: 100,
     pulseCooldown: 0,
@@ -192,6 +193,9 @@
     dashTimer: 0,
     facingX: 1,
     facingY: 0,
+    angle: 0,
+    walkCycle: 0,
+    speedRatio: 0,
     invuln: 0
   };
 
@@ -497,10 +501,27 @@
       player.facingY = iy;
     }
 
-    const spd = player.dashTimer > 0 ? player.speed * 2.35 : player.speed;
-    player.vx = ix * spd;
-    player.vy = iy * spd;
+    const targetSpd = player.dashTimer > 0 ? player.speed * 2.3 : player.speed;
+    const targetVx = ix * targetSpd;
+    const targetVy = iy * targetSpd;
+    const blend = 1 - Math.exp(-player.accel * dt);
+    player.vx += (targetVx - player.vx) * blend;
+    player.vy += (targetVy - player.vy) * blend;
     moveWithCollisions(player, player.vx * dt, player.vy * dt);
+
+    // Smooth facing angle & walk cycle animation
+    const currentSpd = Math.hypot(player.vx, player.vy);
+    player.speedRatio = Math.min(1, currentSpd / player.speed);
+    if (len > 0) {
+      const targetAngle = Math.atan2(iy, ix);
+      let diff = targetAngle - player.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.angle += diff * Math.min(1, 12 * dt);
+      player.facingX = Math.cos(player.angle);
+      player.facingY = Math.sin(player.angle);
+    }
+    player.walkCycle += currentSpd * dt * 0.085;
 
     if (len > 0 && Math.random() < 0.35) {
       particles.push({
@@ -900,34 +921,107 @@
       ctx.restore();
     }
 
-    // Draw Player (Surveyor + Amber Pyrometer staff)
+    // Draw Explorer Character with smooth walk & idle animations
     ctx.save();
     ctx.translate(player.x, player.y);
     if (player.invuln > 0 && Math.floor(time * 16) % 2 === 0) {
       ctx.globalAlpha = 0.55;
     }
-    // Cloak shadow
+
+    const walk = Math.sin(player.walkCycle) * player.speedRatio;
+    const bob = Math.abs(Math.sin(player.walkCycle)) * 2.2 * player.speedRatio;
+    const breathe = Math.sin(time * 3.2) * 0.7;
+
+    // Ground contact shadow
     ctx.beginPath();
-    ctx.arc(0, 3, player.r + 1, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.ellipse(0, 7, player.r + 1 - bob * 0.3, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
     ctx.fill();
-    // Body
+
+    // Rotate character smoothly along facing angle
+    ctx.save();
+    ctx.translate(0, -bob + breathe * 0.4);
+    ctx.rotate(player.angle);
+
+    // Animated boots
+    ctx.fillStyle = '#2a1a10';
     ctx.beginPath();
-    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fillStyle = '#3b2b20';
+    ctx.ellipse(walk * 5, -6, 5, 3.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-walk * 5, 6, 5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flowing explorer scarf / cape trailing behind
+    const sway = Math.sin(time * 6 + player.walkCycle * 0.6) * (2.5 + player.speedRatio * 3.5);
+    ctx.fillStyle = '#b94828';
+    ctx.beginPath();
+    ctx.moveTo(-4, -5);
+    ctx.quadraticCurveTo(-14, sway * 0.5, -20 - player.speedRatio * 5, sway);
+    ctx.lineTo(-18 - player.speedRatio * 4, 4 + sway * 0.8);
+    ctx.quadraticCurveTo(-11, 5 + sway * 0.3, -4, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Leather backpack with brass buckle
+    ctx.fillStyle = '#6c4223';
+    ctx.fillRect(-13, -7, 7, 14);
+    ctx.fillStyle = '#d99b43';
+    ctx.fillRect(-11, -2, 2.5, 4);
+
+    // Explorer cloak / tunic shoulders
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 11.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#4e3522';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = '#d99b43';
     ctx.stroke();
-    // Glowing Pyrometer orb held in front
-    const orbX = player.facingX * 12;
-    const orbY = player.facingY * 12;
+
+    // Explorer head & wide-brimmed amber-expedition hat
     ctx.beginPath();
-    ctx.arc(orbX, orbY, 5.5, 0, Math.PI * 2);
+    ctx.arc(1, 0, 8.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#7a5230';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#e0a952';
+    ctx.stroke();
+
+    // Hat crown
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#9b6b3e';
+    ctx.fill();
+
+    // Brass goggles strap on front rim
+    ctx.fillStyle = '#ffd36e';
+    ctx.fillRect(5.2, -3.5, 2.2, 2.5);
+    ctx.fillRect(5.2, 1.0, 2.2, 2.5);
+
+    // Extended arm holding the Amber Pyrometer lantern
+    const lanternSway = Math.sin(player.walkCycle * 0.5) * 1.4 * player.speedRatio;
+    ctx.strokeStyle = '#c28b3b';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(4, 7);
+    ctx.lineTo(14, 7 + lanternSway);
+    ctx.stroke();
+
+    // Glowing Amber Pyrometer orb
+    const orbFlicker = Math.sin(time * 11) * 0.6;
+    ctx.beginPath();
+    ctx.arc(15.5, 7 + lanternSway, 4.8 + orbFlicker * 0.4, 0, Math.PI * 2);
     ctx.fillStyle = '#ffd36e';
     ctx.shadowColor = '#f5a623';
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 18;
     ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(15.5, 7 + lanternSway, 2.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff9df';
+    ctx.fill();
+
+    ctx.restore();
     ctx.restore();
 
     // Draw Particles
