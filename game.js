@@ -109,6 +109,8 @@
     feedback: null, // 'correct' | 'wrong' | null
     feedbackTimer: 0,
     shakeTimer: 0,
+    activationGlow: 0,
+    activationColor: '#ffd466',
     streak: 0
   };
   function rollNewTarget() {
@@ -119,16 +121,27 @@
   function checkFilamentMatch() {
     if (state !== 'playing') return;
     if (pyroMatch.selectedIdx === pyroMatch.targetIdx) {
+      const col = FILAMENT_COLORS[pyroMatch.targetIdx];
       pyroMatch.feedback = 'correct';
-      pyroMatch.feedbackTimer = 1.1;
+      pyroMatch.feedbackTimer = 1.25;
+      pyroMatch.activationGlow = 1.0;
+      pyroMatch.activationColor = col.glow;
       pyroMatch.streak++;
       player.heat = Math.min(player.maxHeat, player.heat + 18);
       player.pulseCooldown = 0;
       totalShards++;
+      shake = Math.max(shake, 6);
       audio.matchSuccess();
       const cx = canvas.width - 104;
       const cy = canvas.height - 78;
-      spawnParticles(cx, cy, 20, FILAMENT_COLORS[pyroMatch.targetIdx].core, 110, 0.65, 2.8);
+      // Expanding activation wave from both the pyrometer and the explorer
+      pulses.push({ x: player.x, y: player.y, r: 12, maxR: 185, life: 0.55, maxLife: 0.55 });
+      spawnParticles(cx, cy, 26, col.core, 130, 0.75, 3.0);
+      spawnParticles(player.x, player.y, 18, col.glow, 120, 0.65, 2.6);
+      // Bonus: gently cool any overheating kiln zones nearby
+      for (const kz of kilnZones) {
+        if (kz.temp > 60) kz.temp = Math.max(35, kz.temp - 20);
+      }
       rollNewTarget();
       updateHUD();
     } else {
@@ -640,6 +653,7 @@
       if (pyroMatch.feedbackTimer === 0) pyroMatch.feedback = null;
     }
     if (pyroMatch.shakeTimer > 0) pyroMatch.shakeTimer = Math.max(0, pyroMatch.shakeTimer - dt);
+    if (pyroMatch.activationGlow > 0) pyroMatch.activationGlow = Math.max(0, pyroMatch.activationGlow - dt * 1.15);
 
     // Input direction
     let ix = 0, iy = 0;
@@ -1458,12 +1472,36 @@
     if (pyroMatch.feedback) {
       ctx.save();
       ctx.shadowColor = pyroMatch.feedback === 'correct' ? '#4ade80' : '#ff4d6d';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = 22;
       ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.roundRect(cx - 86, cy - 42, 172, 108, 16);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Glowing activation surge rings radiating outward on successful activation
+    if (pyroMatch.activationGlow > 0) {
+      const a = pyroMatch.activationGlow;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const waveR = 30 + (1 - a) * 140;
+      ctx.beginPath();
+      ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
+      ctx.strokeStyle = pyroMatch.activationColor;
+      ctx.globalAlpha = a * 0.75;
+      ctx.lineWidth = 5 * a + 1;
+      ctx.stroke();
+
+      const wash = ctx.createRadialGradient(cx, cy, 10, cx, cy, 125);
+      wash.addColorStop(0, pyroMatch.activationColor);
+      wash.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = a * 0.28;
+      ctx.fillStyle = wash;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 125, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -1539,13 +1577,13 @@
     ctx.textAlign = 'center';
     if (pyroMatch.feedback === 'correct') {
       ctx.fillStyle = '#4ade80';
-      ctx.fillText('MATCHED! +18°C', cx, cy - 50);
+      ctx.fillText('ACTIVATED! +18°C', cx, cy - 50);
     } else if (pyroMatch.feedback === 'wrong') {
       ctx.fillStyle = '#ff4d6d';
       ctx.fillText('MISMATCH! -6°C', cx, cy - 50);
     } else if (isMatched) {
       ctx.fillStyle = '#ffd36e';
-      ctx.fillText('PRESS [F] OR CLICK CENTER', cx, cy - 50);
+      ctx.fillText('ACTIVATE [F] / CLICK', cx, cy - 50);
     } else {
       ctx.fillStyle = 'rgba(243, 232, 210, 0.72)';
       ctx.fillText(`MATCH: ${targetCol.name}`, cx, cy - 50);
