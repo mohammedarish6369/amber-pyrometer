@@ -1250,11 +1250,73 @@
         ctx.stroke();
       }
 
-      // Inner glyph diamond
+      // Fragile Amber Core crystal inside each Kiln Zone
       ctx.save();
-      ctx.rotate(kz.activated ? time * 1.2 : Math.PI / 4);
-      ctx.fillStyle = kz.activated ? col.core : `${col.glow}88`;
-      ctx.fillRect(-6, -6, 12, 12);
+      const stress = Math.max(0, (kz.temp - 60) / 40);
+      if (stress > 0 && !kz.melted) {
+        ctx.translate(
+          (Math.random() - 0.5) * stress * 3.5,
+          (Math.random() - 0.5) * stress * 3.5
+        );
+      }
+      if (kz.melted) {
+        // Cracked melted amber core remnants
+        ctx.fillStyle = 'rgba(120, 40, 30, 0.75)';
+        ctx.beginPath();
+        ctx.moveTo(-7, -3);
+        ctx.lineTo(-1, -8);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-5, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(2, -6);
+        ctx.lineTo(8, -1);
+        ctx.lineTo(5, 7);
+        ctx.lineTo(1, 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Intact fragile amber core orb
+        const coreScale = 1 + Math.sin(time * (kz.activated ? 5 : 2.5) + kz.pulse) * 0.08;
+        ctx.scale(coreScale, coreScale);
+        const cg = ctx.createRadialGradient(-2, -3, 1, 0, 0, 11);
+        if (kz.temp >= 80) {
+          cg.addColorStop(0, '#fff2e6');
+          cg.addColorStop(0.5, '#ff7b3b');
+          cg.addColorStop(1, '#c41e3a');
+        } else {
+          cg.addColorStop(0, '#fff8d6');
+          cg.addColorStop(0.5, kz.activated ? col.core : '#f5a623');
+          cg.addColorStop(1, kz.activated ? col.glow : '#a85a12');
+        }
+        ctx.fillStyle = cg;
+        ctx.shadowColor = kz.temp >= 80 ? '#ff4d6d' : (kz.activated ? col.glow : '#f5a623');
+        ctx.shadowBlur = kz.temp >= 80 ? 18 : 12;
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.lineTo(9, -3);
+        ctx.lineTo(7, 8);
+        ctx.lineTo(0, 11);
+        ctx.lineTo(-7, 8);
+        ctx.lineTo(-9, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Hairline heat fracture cracks when overheating
+        if (kz.temp >= 65) {
+          ctx.strokeStyle = kz.temp >= 80 ? '#fff0f3' : 'rgba(60, 15, 5, 0.75)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-2, -8);
+          ctx.lineTo(1, -1);
+          ctx.lineTo(-3, 5);
+          ctx.moveTo(1, -1);
+          ctx.lineTo(5, 3);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
 
       // Label above zone
