@@ -293,6 +293,8 @@
   let dustMotes = [];
   let kilnZones = [];
   let conveyorBelts = [];
+  let amberDrips = [];
+  let dripSpawnTimer = 1.6;
   let exitGate = { x: 0, y: 0, open: false };
 
   // Seeded pseudo-random helper for deterministic cave details
@@ -1099,6 +1101,70 @@
       if (p.life <= 0) pulses.splice(i, 1);
     }
 
+    // Falling & hardening amber resin drips (dangerous obstacles to avoid)
+    const isTut = LEVELS[levelIndex] && LEVELS[levelIndex].isTutorial;
+    dripSpawnTimer -= dt;
+    if (dripSpawnTimer <= 0) {
+      const interval = isTut ? 3.2 : Math.max(1.05, 2.3 - levelIndex * 0.35);
+      dripSpawnTimer = interval;
+      // Pick a walkable floor tile
+      for (let tries = 0; tries < 12; tries++) {
+        const rc = 1 + Math.floor(Math.random() * (COLS - 2));
+        const rr = 1 + Math.floor(Math.random() * (ROWS - 2));
+        if (!isWall(rc, rr)) {
+          const pos = tileCenter(rc, rr);
+          amberDrips.push({
+            x: pos.x + (Math.random() - 0.5) * 18,
+            y: pos.y + (Math.random() - 0.5) * 18,
+            dropY: pos.y - 240,
+            phase: 'warn', // 'warn' -> 'fall' -> 'hardened'
+            timer: 0.9,
+            r: 16
+          });
+          break;
+        }
+      }
+    }
+
+    for (let i = amberDrips.length - 1; i >= 0; i--) {
+      const d = amberDrips[i];
+      if (d.phase === 'warn') {
+        d.timer -= dt;
+        if (d.timer <= 0) {
+          d.phase = 'fall';
+        }
+      } else if (d.phase === 'fall') {
+        d.dropY += 460 * dt;
+        if (d.dropY >= d.y) {
+          d.dropY = d.y;
+          d.phase = 'hardened';
+          d.timer = 4.2;
+          audio.tone(150, 75, 0.14, 'triangle', 0.06);
+          spawnParticles(d.x, d.y, 12, '#f5a623', 95, 0.45, 2.4);
+          // Damage player if hit by falling drip impact
+          if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + d.r && player.invuln <= 0) {
+            player.heat = Math.max(0, player.heat - 14);
+            player.invuln = 0.9;
+            shake = Math.max(shake, 7);
+            audio.hurt();
+          }
+        }
+      } else if (d.phase === 'hardened') {
+        d.timer -= dt;
+        // Dangerous hardened amber resin spike contact check
+        if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + d.r - 3 && player.invuln <= 0) {
+          player.heat = Math.max(0, player.heat - 10);
+          player.invuln = 0.85;
+          shake = Math.max(shake, 6);
+          audio.hurt();
+          spawnParticles(player.x, player.y, 10, '#ff7b3b', 90, 0.45, 2.2);
+        }
+        if (d.timer <= 0) {
+          amberDrips.splice(i, 1);
+        }
+      }
+    }
+
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
@@ -1733,6 +1799,65 @@
 
     ctx.restore();
     ctx.restore();
+
+    // Draw falling & hardening amber resin drips
+    for (const d of amberDrips) {
+      ctx.save();
+      if (d.phase === 'warn') {
+        const pulse = 0.4 + Math.sin(time * 18) * 0.35;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r * (0.65 + (1 - d.timer / 0.9) * 0.45), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 110, 48, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (d.phase === 'fall') {
+        // Shadow on floor
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.r * 0.65, d.r * 0.35, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fill();
+        // Falling molten amber drop
+        ctx.fillStyle = '#ff9d2e';
+        ctx.shadowColor = '#f5a623';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.dropY - 14);
+        ctx.quadraticCurveTo(d.x + 8, d.dropY, d.x, d.dropY + 7);
+        ctx.quadraticCurveTo(d.x - 8, d.dropY, d.x, d.dropY - 14);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else if (d.phase === 'hardened') {
+        const fade = Math.min(1, d.timer / 0.8);
+        ctx.globalAlpha = fade;
+        ctx.translate(d.x, d.y);
+        // Hardened amber puddle
+        ctx.beginPath();
+        ctx.ellipse(0, 2, d.r, d.r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#9e4710';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#ff9d2e';
+        ctx.stroke();
+        // Sharp crystallized amber spike
+        ctx.beginPath();
+        ctx.moveTo(-6, 4);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(6, 4);
+        ctx.closePath();
+        ctx.fillStyle = '#d96b1b';
+        ctx.fill();
+        ctx.fillStyle = '#ffd466';
+        ctx.beginPath();
+        ctx.moveTo(-2, 1);
+        ctx.lineTo(0, -8);
+        ctx.lineTo(2, 1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // Draw Particles
     for (const pt of particles) {
