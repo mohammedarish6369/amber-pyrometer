@@ -93,8 +93,8 @@
   // Legend: '#' wall, '.' floor, 'P' player spawn, 'B' brazier, 'S' amber shard, 'W' wraith, 'E' exit gate
   const LEVELS = [
     {
-      name: 'I · The Sunken Atrium',
-      ambientDarkness: 0.84,
+      name: 'I · The Fossilized Atrium',
+      ambientDarkness: 0.62,
       heatDrain: 2.3,
       map: [
         '####################',
@@ -113,8 +113,8 @@
       ]
     },
     {
-      name: 'II · The Frost Gallery',
-      ambientDarkness: 0.89,
+      name: 'II · The Amber Crystal Gallery',
+      ambientDarkness: 0.68,
       heatDrain: 3.1,
       map: [
         '####################',
@@ -133,8 +133,8 @@
       ]
     },
     {
-      name: 'III · The Furnace Sanctum',
-      ambientDarkness: 0.92,
+      name: 'III · The Golden Sanctum',
+      ambientDarkness: 0.72,
       heatDrain: 3.7,
       map: [
         '####################',
@@ -167,7 +167,15 @@
   let wraiths = [];
   let particles = [];
   let pulses = [];
+  let crystals = [];
+  let dustMotes = [];
   let exitGate = { x: 0, y: 0, open: false };
+
+  // Seeded pseudo-random helper for deterministic cave details
+  function hash2D(c, r) {
+    const n = Math.sin(c * 127.1 + r * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
 
   const player = {
     x: 96,
@@ -322,6 +330,37 @@
     }
 
     levelTitleEl.textContent = def.name;
+    // Generate glowing crystal clusters & ambient golden dust motes
+    crystals = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === '#') {
+          const h = hash2D(c, r);
+          if (h > 0.74) {
+            const cx = c * TILE + 12 + hash2D(c + 3, r) * (TILE - 24);
+            const cy = OFFSET_Y + r * TILE + 12 + hash2D(c, r + 5) * (TILE - 24);
+            crystals.push({
+              x: cx,
+              y: cy,
+              size: 5 + hash2D(c + 7, r + 2) * 5,
+              phase: hash2D(c + 1, r + 9) * Math.PI * 2,
+              hue: hash2D(c + 4, r + 4) > 0.25 ? 'amber' : 'citrine'
+            });
+          }
+        }
+      }
+    }
+    dustMotes = [];
+    for (let i = 0; i < 42; i++) {
+      dustMotes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -6 - Math.random() * 14,
+        r: 1 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
     updateHUD();
   }
 
@@ -425,6 +464,15 @@
   function update(dt) {
     time += dt;
     if (shake > 0) shake = Math.max(0, shake - dt * 18);
+
+    // Always drift golden cave dust motes (even on start screen)
+    for (const m of dustMotes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.y < -10) { m.y = canvas.height + 10; m.x = Math.random() * canvas.width; }
+      if (m.x < -10) m.x = canvas.width + 10;
+      if (m.x > canvas.width + 10) m.x = -10;
+    }
 
     if (state !== 'playing') return;
 
@@ -624,36 +672,123 @@
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     }
 
-    // Base fill
-    ctx.fillStyle = '#0e0b09';
+    // Base cavern background gradient (warm golden-amber cave depth)
+    const bgGrad = ctx.createRadialGradient(
+      canvas.width * 0.5, canvas.height * 0.45, 60,
+      canvas.width * 0.5, canvas.height * 0.5, canvas.width * 0.65
+    );
+    bgGrad.addColorStop(0, '#3a220c');
+    bgGrad.addColorStop(0.55, '#211308');
+    bgGrad.addColorStop(1, '#120a05');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Draw floor & walls
+    // Draw fossilized amber cave floor & golden walls
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const x = c * TILE;
         const y = OFFSET_Y + r * TILE;
+        const h = hash2D(c, r);
+
         if (grid[r][c] === '#') {
-          // Carved basalt wall
-          ctx.fillStyle = '#221c18';
+          // Layered golden fossilized amber rock wall
+          const wg = ctx.createLinearGradient(x, y, x + TILE, y + TILE);
+          wg.addColorStop(0, '#6e4112');
+          wg.addColorStop(0.45, '#4c2b0c');
+          wg.addColorStop(1, '#2d1807');
+          ctx.fillStyle = wg;
           ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = '#2e2620';
-          ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 10);
-          ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+
+          // Inner translucent honey-amber facet
+          ctx.fillStyle = h > 0.5 ? 'rgba(217, 140, 42, 0.28)' : 'rgba(184, 108, 28, 0.22)';
+          ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 11);
+
+          // Fossilized strata / gold vein lines
+          ctx.strokeStyle = 'rgba(255, 208, 102, 0.22)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x + 4, y + 10 + h * 12);
+          ctx.quadraticCurveTo(x + TILE * 0.5, y + 6 + (1 - h) * 18, x + TILE - 4, y + 18 + h * 10);
+          ctx.stroke();
+
+          // Occasional embedded fossil spiral (ammonite) inside amber wall
+          if (h > 0.82) {
+            ctx.save();
+            ctx.translate(x + TILE * 0.5, y + TILE * 0.45);
+            ctx.strokeStyle = 'rgba(255, 224, 140, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (let a = 0; a < Math.PI * 3.5; a += 0.3) {
+              const rad = a * 1.1;
+              const px = Math.cos(a) * rad;
+              const py = Math.sin(a) * rad;
+              if (a === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Glowing golden edge highlight
+          ctx.fillStyle = 'rgba(255, 198, 92, 0.32)';
+          ctx.fillRect(x + 1, y + TILE - 4, TILE - 2, 2.5);
+          ctx.fillStyle = 'rgba(255, 232, 165, 0.16)';
+          ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
+
+          ctx.strokeStyle = 'rgba(20, 10, 4, 0.55)';
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
-          // subtle brass trim on bottom edge
-          ctx.fillStyle = 'rgba(217, 155, 67, 0.12)';
-          ctx.fillRect(x, y + TILE - 3, TILE, 2);
         } else {
-          // Stone tile floor
+          // Warm amber-dusted cave floor
           const alt = (r + c) % 2 === 0;
-          ctx.fillStyle = alt ? '#1a1512' : '#171310';
+          ctx.fillStyle = alt ? '#24160b' : '#1f130a';
           ctx.fillRect(x, y, TILE, TILE);
-          ctx.strokeStyle = 'rgba(255, 220, 160, 0.035)';
+
+          // Subtle golden mosaic inlay
+          if (h > 0.65) {
+            ctx.fillStyle = 'rgba(245, 166, 35, 0.06)';
+            ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+          }
+
+          ctx.strokeStyle = 'rgba(255, 200, 100, 0.065)';
           ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
         }
       }
+    }
+
+    // Draw glowing crystal clusters embedded in the amber walls
+    for (const cr of crystals) {
+      const pulse = 0.78 + Math.sin(time * 2.6 + cr.phase) * 0.22;
+      ctx.save();
+      ctx.translate(cr.x, cr.y);
+      ctx.shadowColor = cr.hue === 'amber' ? '#ffaa22' : '#ffe066';
+      ctx.shadowBlur = 14 * pulse;
+
+      // Draw 3-shard crystal cluster
+      for (let i = -1; i <= 1; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.42);
+        const sz = cr.size * (i === 0 ? 1.15 : 0.78);
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.lineTo(sz * 0.48, 0);
+        ctx.lineTo(0, sz * 0.75);
+        ctx.lineTo(-sz * 0.48, 0);
+        ctx.closePath();
+        ctx.fillStyle = cr.hue === 'amber'
+          ? `rgba(255, 195, 70, ${0.75 * pulse})`
+          : `rgba(255, 238, 130, ${0.8 * pulse})`;
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 252, 225, 0.65)';
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 0.7);
+        ctx.lineTo(sz * 0.18, -sz * 0.1);
+        ctx.lineTo(0, sz * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     // Draw Exit Gate
@@ -829,9 +964,13 @@
       }
     }
 
-    // Subtle glow on shards, gate, and wraiths
+    // Subtle glow on shards, gate, wraiths, and crystals
     for (const s of shards) {
-      if (!s.taken) punchLight(s.x, s.y, 44);
+      if (!s.taken) punchLight(s.x, s.y, 48);
+    }
+    for (const cr of crystals) {
+      const pulse = 0.85 + Math.sin(time * 2.6 + cr.phase) * 0.15;
+      punchLight(cr.x, cr.y, 58 * pulse);
     }
     if (exitGate.open) punchLight(exitGate.x, exitGate.y, 130);
     for (const w of wraiths) punchLight(w.x, w.y, 52);
@@ -839,11 +978,24 @@
     // Draw lighting overlay
     ctx.drawImage(lightCanvas, 0, 0);
 
-    // Soft additive amber wash on player & lit braziers
+    // Soft additive amber wash on player, lit braziers, and crystals
     ctx.globalCompositeOperation = 'lighter';
-    drawAmberWash(player.x, player.y, playerRadius * 0.55, 0.08);
+    drawAmberWash(player.x, player.y, playerRadius * 0.58, 0.1);
     for (const b of braziers) {
-      if (b.lit) drawAmberWash(b.x, b.y, 110, 0.11);
+      if (b.lit) drawAmberWash(b.x, b.y, 120, 0.12);
+    }
+    for (const cr of crystals) {
+      const pulse = 0.75 + Math.sin(time * 2.6 + cr.phase) * 0.25;
+      drawAmberWash(cr.x, cr.y, 38, 0.12 * pulse);
+    }
+
+    // Floating golden dust motes over the cavern
+    for (const m of dustMotes) {
+      const twinkle = 0.35 + 0.65 * Math.sin(time * 2.2 + m.phase);
+      ctx.fillStyle = `rgba(255, 218, 120, ${0.42 * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
 

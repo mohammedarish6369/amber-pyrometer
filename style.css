@@ -19,7 +19,10 @@
 html, body {
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at center, #1b140e 0%, #090706 75%);
+  background:
+    radial-gradient(circle at 20% 25%, rgba(245, 166, 35, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(224, 120, 35, 0.20) 0%, transparent 48%),
+    radial-gradient(circle at center, #2d1b0c 0%, #140b06 58%, #090503 100%);
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   overflow: hidden;
