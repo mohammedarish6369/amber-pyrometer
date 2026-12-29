@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amber Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="960" height="640"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="pyro-card">
+          <div class="pyro-label">
+            <span>PYROMETER</span>
+            <span id="temp-readout">85°C</span>
+          </div>
+          <div class="pyro-bar-track">
+            <div id="pyro-bar-fill"></div>
+          </div>
+          <div class="pulse-track" title="Pulse Charge (Space / Click)">
+            <div id="pulse-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="level-title">I · The Sunken Atrium</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-pill" title="Braziers Lit">
+          <span class="dot brazier-dot"></span>
+          <span id="brazier-count">0/3</span>
+        </div>
+        <div class="stat-pill" title="Amber Shards">
+          <span class="dot shard-dot"></span>
+          <span id="shard-count">0</span>
+        </div>
+        <button id="mute-btn" class="icon-btn" title="Toggle Audio">♪</button>
+      </div>
+    </div>
+
+    <!-- Bottom hint -->
+    <div id="controls-hint" class="hidden">
+      <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+      <span><kbd>Space</kbd> / <kbd>Click</kbd> Amber Pulse</span>
+      <span><kbd>Shift</kbd> Dash</span>
+      <span><kbd>R</kbd> Restart</span>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="panel">
+        <div class="emblem"></div>
+        <h1>AMBER PYROMETER</h1>
+        <p class="subtitle">
+          Carry the dying flame through the sunken ruins.<br />
+          Ignite the ancient braziers before your pyrometer freezes.
+        </p>
+        <div class="legend">
+          <div><span class="swatch amber"></span> Ignite Braziers to unseal the gate</div>
+          <div><span class="swatch shard"></span> Gather Amber Shards for warmth</div>
+          <div><span class="swatch wraith"></span> Pulse away Chill Wraiths</div>
+        </div>
+        <button id="start-btn" class="btn-primary">IGNITE &amp; ENTER</button>
+      </div>
+    </div>
+
+    <!-- Chamber Transition / Victory / Game Over -->
+    <div id="message-overlay" class="overlay hidden">
+      <div class="panel">
+        <h2 id="msg-title">CHAMBER CLEARED</h2>
+        <p id="msg-body" class="subtitle"></p>
+        <div id="msg-stats" class="stats-row"></div>
+        <button id="msg-btn" class="btn-primary">CONTINUE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
