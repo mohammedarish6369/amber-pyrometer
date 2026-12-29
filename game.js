@@ -222,6 +222,7 @@
   let pulses = [];
   let crystals = [];
   let dustMotes = [];
+  let kilnZones = [];
   let exitGate = { x: 0, y: 0, open: false };
 
   // Seeded pseudo-random helper for deterministic cave details
@@ -449,6 +450,24 @@
     }
 
     levelTitleEl.textContent = def.name;
+    // Place Kiln Zones that require specific filament colors
+    const zoneSpecs = [
+      [{ c: 6, r: 4, colorIdx: 1 }, { c: 13, r: 9, colorIdx: 2 }], // Chamber I: Cyan, Ruby
+      [{ c: 4, r: 5, colorIdx: 3 }, { c: 14, r: 3, colorIdx: 1 }, { c: 9, r: 10, colorIdx: 0 }], // Chamber II: Emerald, Cyan, Amber
+      [{ c: 3, r: 6, colorIdx: 2 }, { c: 16, r: 6, colorIdx: 3 }, { c: 9, r: 9, colorIdx: 0 }] // Chamber III: Ruby, Emerald, Amber
+    ];
+    kilnZones = (zoneSpecs[idx] || zoneSpecs[0]).map((z) => {
+      const pos = tileCenter(z.c, z.r);
+      return {
+        x: pos.x,
+        y: pos.y,
+        r: 30,
+        colorIdx: z.colorIdx,
+        progress: 0,
+        activated: false,
+        pulse: Math.random() * Math.PI * 2
+      };
+    });
     // Generate glowing crystal clusters & ambient golden dust motes
     crystals = [];
     for (let r = 0; r < ROWS; r++) {
@@ -689,6 +708,30 @@
       player.heat = Math.min(player.maxHeat, player.heat + 16 * dt);
     } else {
       player.heat = Math.max(0, player.heat - def.heatDrain * dt);
+    }
+
+    // Kiln Zones (require specific filament color from the Amber Resin Pyrometer)
+    for (const kz of kilnZones) {
+      if (kz.activated) continue;
+      const dist = Math.hypot(kz.x - player.x, kz.y - player.y);
+      if (dist <= kz.r + 8) {
+        if (pyroMatch.selectedIdx === kz.colorIdx) {
+          kz.progress = Math.min(1, kz.progress + dt * 1.35);
+          if (kz.progress >= 1) {
+            kz.activated = true;
+            player.heat = Math.min(player.maxHeat, player.heat + 16);
+            totalShards++;
+            shake = Math.max(shake, 5);
+            audio.matchSuccess();
+            spawnParticles(kz.x, kz.y, 24, FILAMENT_COLORS[kz.colorIdx].core, 125, 0.75, 3);
+            updateHUD();
+          }
+        } else {
+          kz.progress = Math.max(0, kz.progress - dt * 0.7);
+        }
+      } else {
+        kz.progress = Math.max(0, kz.progress - dt * 0.5);
+      }
     }
 
     // Shards
@@ -934,6 +977,66 @@
         ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
+    }
+
+    // Draw Kiln Zones (color-coded rune pads responding to pyrometer filaments)
+    for (const kz of kilnZones) {
+      const col = FILAMENT_COLORS[kz.colorIdx];
+      const pulse = 0.75 + Math.sin(time * 3.5 + kz.pulse) * 0.25;
+      const playerInZone = state === 'playing' && Math.hypot(kz.x - player.x, kz.y - player.y) <= kz.r + 8;
+      const colorMatches = pyroMatch.selectedIdx === kz.colorIdx;
+
+      ctx.save();
+      ctx.translate(kz.x, kz.y);
+
+      // Base rune circle
+      ctx.beginPath();
+      ctx.arc(0, 0, kz.r, 0, Math.PI * 2);
+      ctx.fillStyle = kz.activated
+        ? `${col.glow}33`
+        : playerInZone && !colorMatches
+          ? 'rgba(255, 77, 109, 0.14)'
+          : 'rgba(20, 12, 6, 0.55)';
+      ctx.fill();
+
+      ctx.lineWidth = kz.activated ? 3 : 2;
+      ctx.strokeStyle = kz.activated ? col.core : col.glow;
+      ctx.shadowColor = col.glow;
+      ctx.shadowBlur = kz.activated ? 18 : 8 * pulse;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Progress charge arc when matching filament inside zone
+      if (!kz.activated && kz.progress > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, kz.r - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kz.progress);
+        ctx.strokeStyle = col.core;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // Inner glyph diamond
+      ctx.save();
+      ctx.rotate(kz.activated ? time * 1.2 : Math.PI / 4);
+      ctx.fillStyle = kz.activated ? col.core : `${col.glow}88`;
+      ctx.fillRect(-6, -6, 12, 12);
+      ctx.restore();
+
+      // Label above zone
+      ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      if (kz.activated) {
+        ctx.fillStyle = col.core;
+        ctx.fillText('ACTIVE', 0, -kz.r - 5);
+      } else if (playerInZone && !colorMatches) {
+        ctx.fillStyle = '#ff7b93';
+        ctx.fillText(`NEED ${col.name} [${kz.colorIdx + 1}]`, 0, -kz.r - 5);
+      } else {
+        ctx.fillStyle = col.core;
+        ctx.fillText(`${col.name} [${kz.colorIdx + 1}]`, 0, -kz.r - 5);
+      }
+
       ctx.restore();
     }
 
@@ -1203,6 +1306,9 @@
     for (const cr of crystals) {
       const pulse = 0.85 + Math.sin(time * 2.6 + cr.phase) * 0.15;
       punchLight(cr.x, cr.y, 58 * pulse);
+    }
+    for (const kz of kilnZones) {
+      punchLight(kz.x, kz.y, kz.activated ? 105 : 70);
     }
     if (exitGate.open) punchLight(exitGate.x, exitGate.y, 130);
     for (const w of wraiths) punchLight(w.x, w.y, 52);
